@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { UserError } from '../../common/user-error';
+import { messages, type Messages } from '../../i18n/i18n';
 import type { BotContext } from '../bot-context';
 
 /** User mistakes become a short reply; unexpected errors are logged and answered generically. */
@@ -20,7 +21,8 @@ export class ErrorBoundaryMiddleware {
     const isBadJson = error instanceof SyntaxError;
     if (!isUserError && !isBadJson) this.logger.error(`[user ${ctx.user?.id}] ${error.message}`, error.stack);
 
-    const text = this.messageFor(error, isUserError, isBadJson);
+    const m = ctx.m ?? messages(null);
+    const text = this.messageFor(error, m);
 
     if (ctx.callbackQuery) {
       await ctx.answerCallbackQuery({ text: text.slice(0, 190), show_alert: true }).catch(() => undefined);
@@ -30,10 +32,10 @@ export class ErrorBoundaryMiddleware {
     await ctx.reply(`⚠️ ${text}`).catch(() => undefined);
   }
 
-  private messageFor(error: Error, isUserError: boolean, isBadJson: boolean): string {
-    if (isUserError) return error.message;
-    if (isBadJson) return `Файл не є валідним JSON: ${error.message}`;
+  private messageFor(error: Error, m: Messages): string {
+    if (error instanceof UserError) return error.render(m);
+    if (error instanceof SyntaxError) return m.errors.badJson(error.message);
 
-    return 'Щось пішло не так. Спробуй ще раз або /help';
+    return m.errors.generic;
   }
 }

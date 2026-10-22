@@ -4,6 +4,7 @@ import { ChecksService, type CheckAlert } from '../checks/checks.service';
 import { buildKeyboard, buildText, itemHeader } from '../common/render';
 import type { Item } from '../entities/item.entity';
 import type { User } from '../entities/user.entity';
+import { messages } from '../i18n/i18n';
 import { DeliveryService } from './delivery.service';
 
 /** Runs an automated check and delivers the alerts it decided on (unless muted). */
@@ -29,7 +30,8 @@ export class CheckAlertsService {
     const header = itemHeader(item);
     const text = buildText({ header, body: alert.text, prefix: alert.prefix });
     const keyboard = (occurrenceId: number) => {
-      const action = alert.needsAction ? { item, occurrenceId } : undefined;
+      const m = messages(user.language);
+      const action = alert.needsAction ? { item, occurrenceId, m } : undefined;
 
       return buildKeyboard(item.links, action);
     };

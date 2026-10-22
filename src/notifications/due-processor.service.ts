@@ -3,6 +3,7 @@ import { formatLocal } from '../common/schedule';
 import type { Item } from '../entities/item.entity';
 import type { Occurrence } from '../entities/occurrence.entity';
 import type { User } from '../entities/user.entity';
+import { messages } from '../i18n/i18n';
 import { ItemsService } from '../items/items.service';
 import { CheckAlertsService } from './check-alerts.service';
 import { DeliveryService } from './delivery.service';
@@ -50,7 +51,7 @@ export class DueProcessor {
 
   async processSnoozed(now: Date): Promise<void> {
     for (const occurrence of await this.occurrences.dueSnoozed(now)) {
-      const prefix = () => '⏰ Відкладене нагадування';
+      const prefix = (item: Item) => messages(item.user!.language).delivery.snoozedPrefix;
 
       await this.safely(`snooze ${occurrence.id}`, () => this.resend(occurrence, prefix, { snoozeUntil: null }));
     }
@@ -59,7 +60,11 @@ export class DueProcessor {
   async processEscalations(now: Date): Promise<void> {
     for (const occurrence of await this.occurrences.dueEscalations(now)) {
       const sentAt = occurrence.sentAt ?? occurrence.createdAt;
-      const prefix = (item: Item) => `🔁 Нагадую ще раз · від ${formatLocal(sentAt, item.timezone)}`;
+      const prefix = (item: Item) => {
+        const m = messages(item.user!.language);
+
+        return m.delivery.escalatedPrefix(formatLocal(sentAt, item.timezone, undefined, m.locale));
+      };
 
       await this.safely(`escalation ${occurrence.id}`, () => this.resend(occurrence, prefix, { escalatedAt: now }));
     }

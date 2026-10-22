@@ -140,28 +140,25 @@ export class TransferService {
       try {
         this.items.scheduleColumns(entry.when, user);
       } catch (error) {
-        throw new UserError(`«${entry.key}»: ${(error as Error).message}`);
+        throw new UserError((m) => m.transfer.badEntry(entry.key, error instanceof UserError ? error.render(m) : (error as Error).message));
       }
 
       const slug = entry.project?.toLowerCase();
       const projectKnown = !slug || fileProjects.has(slug) || (await this.projects.find(user.id, slug)) !== null;
-      if (!projectKnown) throw new UserError(`«${entry.key}»: проєкту «${entry.project}» немає ні у файлі, ні в базі`);
+      if (!projectKnown) throw new UserError((m) => m.transfer.unknownProject(entry.key, entry.project ?? ''));
     }
   }
 
   private validate(data: ExportData): void {
     const isObject = typeof data === 'object' && data !== null;
-
-    if (!isObject || !Array.isArray(data.items ?? []) || !Array.isArray(data.projects ?? [])) {
-      throw new UserError('Очікую JSON виду {"version":1,"projects":[...],"items":[...]} — /prompt дає шаблон');
-    }
+    if (!isObject || !Array.isArray(data.items ?? []) || !Array.isArray(data.projects ?? [])) throw new UserError((m) => m.transfer.badShape);
 
     const keys = new Set<string>();
 
     for (const entry of data.items ?? []) {
-      if (!entry.key || !entry.title || !entry.kind) throw new UserError(`Кожен item потребує key, kind, title. Проблема: ${JSON.stringify(entry).slice(0, 120)}`);
+      if (!entry.key || !entry.title || !entry.kind) throw new UserError((m) => m.transfer.itemFields(JSON.stringify(entry).slice(0, 120)));
 
-      if (keys.has(entry.key)) throw new UserError(`Ключ «${entry.key}» повторюється`);
+      if (keys.has(entry.key)) throw new UserError((m) => m.transfer.duplicateKey(entry.key));
 
       keys.add(entry.key);
     }

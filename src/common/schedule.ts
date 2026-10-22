@@ -49,7 +49,7 @@ export function parseWhen(input: string, ctx: ParseContext): ParsedWhen {
   const runAt = parseOnce(text, ctx);
   if (runAt) return { type: 'once', runAt };
 
-  throw new ScheduleError(`Не розумію «${input}». Приклади: щодня 9:00 · пт 17:00 · пн,чт 11:00 · щомісяця 1 10:00 · щогодини · кожні 3год · 2026-10-24 10:00 · завтра · 2год`);
+  throw new ScheduleError((m) => m.schedule.notUnderstood(input));
 }
 
 function parseRecurring(text: string, ctx: ParseContext): string | null {
@@ -72,7 +72,7 @@ function parseRecurring(text: string, ctx: ParseContext): string | null {
 
   if (MONTHLY_WORDS.includes(head)) {
     const [days, ...timeParts] = rest;
-    const dayList = parseNumberList(days, 1, 31, 'день місяця');
+    const dayList = parseNumberList(days, 1, 31);
     const { hour, minute } = parseTimeOrDefault(timeParts.join(' '), ctx);
     return `${minute} ${hour} ${dayList} * *`;
   }
@@ -80,7 +80,7 @@ function parseRecurring(text: string, ctx: ParseContext): string | null {
   if (YEARLY_WORDS.includes(head)) {
     const [date, ...timeParts] = rest;
     const match = /^(\d{1,2})\.(\d{1,2})$/.exec(date ?? '');
-    if (!match) throw new ScheduleError('Для «щороку» вкажи дату як ДД.ММ, напр.: щороку 19.09 10:00');
+    if (!match) throw new ScheduleError((m) => m.schedule.yearlyFormat);
 
     const { hour, minute } = parseTimeOrDefault(timeParts.join(' '), ctx);
     return `${minute} ${hour} ${Number(match[1])} ${Number(match[2])} *`;
@@ -98,7 +98,7 @@ function parseRecurring(text: string, ctx: ParseContext): string | null {
 
 function everyToCron(tail: string): string {
   const match = DURATION_RE.exec(tail.replace(/\s+/g, ''));
-  if (!match) throw new ScheduleError('Приклад: кожні 10хв · кожні 2год');
+  if (!match) throw new ScheduleError((m) => m.schedule.everyExample);
 
   const amount = Number(match[1]);
   const unit = unitOf(match[2]);
@@ -106,7 +106,7 @@ function everyToCron(tail: string): string {
   if (unit === 'm' && amount >= 1 && amount < 60) return `*/${amount} * * * *`;
   if (unit === 'h' && amount >= 1 && amount < 24) return `0 */${amount} * * *`;
 
-  throw new ScheduleError('«кожні» підтримує 1–59 хв або 1–23 год');
+  throw new ScheduleError((m) => m.schedule.everyRange);
 }
 
 function parseWeekdays(token: string): string | null {
@@ -118,11 +118,11 @@ function parseWeekdays(token: string): string | null {
   return [...new Set(numbers)].sort().join(',');
 }
 
-function parseNumberList(token: string | undefined, min: number, max: number, label: string): string {
+function parseNumberList(token: string | undefined, min: number, max: number): string {
   const parts = (token ?? '').split(',').filter(Boolean);
   const numbers = parts.map(Number);
   const valid = numbers.length > 0 && numbers.every((n) => Number.isInteger(n) && n >= min && n <= max);
-  if (!valid) throw new ScheduleError(`Некоректний ${label}: «${token ?? ''}»`);
+  if (!valid) throw new ScheduleError((m) => m.schedule.invalidValue(m.schedule.dayOfMonth, token ?? ''));
 
   return numbers.join(',');
 }
@@ -132,7 +132,7 @@ function parseTimeOrDefault(text: string, ctx: ParseContext): { hour: number; mi
   if (!trimmed) return { hour: ctx.defaultHour ?? 10, minute: 0 };
 
   const time = parseTime(trimmed);
-  if (!time) throw new ScheduleError(`Некоректний час «${trimmed}», формат ГГ:ХХ`);
+  if (!time) throw new ScheduleError((m) => m.schedule.invalidTime(trimmed));
 
   return time;
 }
@@ -188,7 +188,7 @@ function parseOnce(text: string, ctx: ParseContext): Date | null {
   if (date) {
     const { hour, minute } = parseTimeOrDefault(tail, ctx);
     const target = DateTime.fromObject({ ...date, hour, minute }, { zone: ctx.tz });
-    if (!target.isValid) throw new ScheduleError(`Некоректна дата «${head}»`);
+    if (!target.isValid) throw new ScheduleError((m) => m.schedule.invalidDate(head));
 
     return target.toJSDate();
   }
@@ -218,7 +218,7 @@ export function validateCron(expression: string, tz: string): string {
   try {
     CronExpressionParser.parse(expression, { tz });
   } catch (error) {
-    throw new ScheduleError(`Некоректний cron «${expression}»: ${(error as Error).message}`);
+    throw new ScheduleError((m) => m.schedule.invalidCron(expression, (error as Error).message));
   }
 
   return expression;
@@ -249,6 +249,7 @@ export function cronRunsBetween(expression: string, tz: string, from: Date, to: 
 /** First run of a parsed schedule strictly after `after` (null for undated items). */
 export function firstRun(parsed: ParsedWhen, tz: string, after: Date): Date | null {
   if (parsed.type === 'cron') return nextCronRun(parsed.cron, tz, after);
+
   if (parsed.type === 'once') return parsed.runAt;
 
   return null;
@@ -267,6 +268,6 @@ export function nextMorning(from: Date, tz: string, hour: number, minute: number
   return target.toJSDate();
 }
 
-export function formatLocal(date: Date, tz: string, format = 'dd.MM HH:mm'): string {
-  return DateTime.fromJSDate(date).setZone(tz).setLocale('uk').toFormat(format);
+export function formatLocal(date: Date, tz: string, format = 'dd.MM HH:mm', locale = 'uk'): string {
+  return DateTime.fromJSDate(date).setZone(tz).setLocale(locale).toFormat(format);
 }

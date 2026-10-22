@@ -1,6 +1,7 @@
 import { InlineKeyboard } from 'grammy';
 import type { Item } from '../entities/item.entity';
 import type { Kind, Link } from '../entities/types';
+import type { Messages } from '../i18n/i18n';
 
 export const KIND_EMOJI: Record<Kind, string> = {
   reminder: '🔔',
@@ -12,15 +13,6 @@ export const KIND_EMOJI: Record<Kind, string> = {
   digest: '☀️',
 };
 
-export const KIND_LABEL: Record<Kind, string> = {
-  reminder: 'нагадування',
-  task: 'задача',
-  review: 'огляд',
-  checklist: 'чекліст',
-  todo: 'справа без дати',
-  check: 'автоперевірка',
-  digest: 'дайджест',
-};
 
 export function escapeHtml(text: string): string {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -89,30 +81,31 @@ function addLinkRows(keyboard: InlineKeyboard, links: Link[]): void {
   if (buttonLinks.length % 2 === 1) keyboard.row();
 }
 
-function addActionRow(keyboard: InlineKeyboard, item: Item, occurrenceId: number): void {
+function addActionRow(keyboard: InlineKeyboard, action: KeyboardAction): void {
+  const { item, occurrenceId, m } = action;
   const doneLabel = item.options?.doneLabel;
   const snoozeHours = item.options?.snoozeHours ?? 2;
 
   switch (item.kind) {
     case 'check':
       keyboard
-        .text('👀 Беру', callbackData('ack', occurrenceId))
-        .text('🔕 3 год', callbackData('mute', occurrenceId, 3))
-        .text('🔕 1 день', callbackData('mute', occurrenceId, 24));
+        .text(m.buttons.take, callbackData('ack', occurrenceId))
+        .text(m.buttons.mute3h, callbackData('mute', occurrenceId, 3))
+        .text(m.buttons.mute1d, callbackData('mute', occurrenceId, 24));
       break;
 
     case 'review':
       keyboard
-        .text(doneLabel ?? '✅ Переглянув', callbackData('done', occurrenceId))
-        .text('⏰ Завтра', callbackData('snz', occurrenceId, 'tm'))
-        .text('⚠️ Є проблема', callbackData('prob', occurrenceId));
+        .text(doneLabel ?? m.buttons.reviewed, callbackData('done', occurrenceId))
+        .text(m.buttons.tomorrow, callbackData('snz', occurrenceId, 'tm'))
+        .text(m.buttons.problem, callbackData('prob', occurrenceId));
       break;
 
     case 'checklist':
       keyboard
-        .text(doneLabel ?? '✅ Ок', callbackData('done', occurrenceId))
-        .text('⚠️ Є проблема', callbackData('prob', occurrenceId))
-        .text('⏰ Завтра', callbackData('snz', occurrenceId, 'tm'));
+        .text(doneLabel ?? m.buttons.ok, callbackData('done', occurrenceId))
+        .text(m.buttons.problem, callbackData('prob', occurrenceId))
+        .text(m.buttons.tomorrow, callbackData('snz', occurrenceId, 'tm'));
       break;
 
     case 'digest':
@@ -120,20 +113,26 @@ function addActionRow(keyboard: InlineKeyboard, item: Item, occurrenceId: number
 
     default:
       keyboard
-        .text(doneLabel ?? '✅ Зроблено', callbackData('done', occurrenceId))
-        .text(`⏰ +${snoozeHours} год`, callbackData('snz', occurrenceId, snoozeHours))
-        .text('⏰ Завтра', callbackData('snz', occurrenceId, 'tm'));
+        .text(doneLabel ?? m.buttons.done, callbackData('done', occurrenceId))
+        .text(m.buttons.snoozeHours(snoozeHours), callbackData('snz', occurrenceId, snoozeHours))
+        .text(m.buttons.tomorrow, callbackData('snz', occurrenceId, 'tm'));
   }
 
   keyboard.row();
 }
 
-export function buildKeyboard(links: Link[], action?: { item: Item; occurrenceId: number }): InlineKeyboard | undefined {
+export interface KeyboardAction {
+  item: Item;
+  occurrenceId: number;
+  m: Messages;
+}
+
+export function buildKeyboard(links: Link[], action?: KeyboardAction): InlineKeyboard | undefined {
   const keyboard = new InlineKeyboard();
 
   addLinkRows(keyboard, links);
 
-  if (action) addActionRow(keyboard, action.item, action.occurrenceId);
+  if (action) addActionRow(keyboard, action);
 
   const isEmpty = keyboard.inline_keyboard.every((row) => row.length === 0);
 

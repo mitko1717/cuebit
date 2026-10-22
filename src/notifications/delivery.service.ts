@@ -6,6 +6,7 @@ import type { Item } from '../entities/item.entity';
 import type { Occurrence } from '../entities/occurrence.entity';
 import type { OccurrenceStatus } from '../entities/types';
 import type { User } from '../entities/user.entity';
+import { messages } from '../i18n/i18n';
 import { RecipientGoneError, TelegramService } from '../telegram/telegram.service';
 import { UsersService } from '../users/users.service';
 import { MAX_SEND_ATTEMPTS, SERVICE_KINDS } from './notification.constants';
@@ -33,7 +34,7 @@ export class DeliveryService {
   async fire(item: Item, user: User, prefix?: string): Promise<Occurrence> {
     for (const open of await this.occurrences.open(item.id)) {
       await this.occurrences.update(open, { status: 'missed' });
-      await this.finalize(open, item, '⌛ Пропущено — прийшло нове');
+      await this.finalize(open, item, messages(user.language).delivery.missed);
     }
 
     const occurrence = await this.occurrences.create(user.id, item.id, itemHeader(item));
@@ -47,7 +48,8 @@ export class DeliveryService {
   async deliver(occurrence: Occurrence, item: Item, user: User, prefix?: string): Promise<boolean> {
     const body = bodyWithTextLinks(item.body, item.links);
     const text = buildText({ header: itemHeader(item), body, prefix });
-    const keyboard = buildKeyboard(item.links, { item, occurrenceId: occurrence.id });
+    const m = messages(user.language);
+    const keyboard = buildKeyboard(item.links, { item, occurrenceId: occurrence.id, m });
     const sentAt = new Date();
 
     try {
@@ -73,7 +75,7 @@ export class DeliveryService {
 
   /** Closes the previous message of an occurrence and sends it again below. */
   async resend(occurrence: Occurrence, item: Item, user: User, prefix: string, patch: Partial<Occurrence>): Promise<void> {
-    await this.finalize(occurrence, item, '⤵️ Нагадав ще раз нижче');
+    await this.finalize(occurrence, item, messages(user.language).delivery.resentBelow);
     await this.occurrences.update(occurrence, patch);
     await this.deliver(occurrence, item, user, prefix);
   }

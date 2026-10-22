@@ -3,6 +3,7 @@ import { DateTime } from 'luxon';
 import { escapeHtml, itemHeader } from '../common/render';
 import { cronRunsBetween, formatLocal } from '../common/schedule';
 import type { User } from '../entities/user.entity';
+import { messages } from '../i18n/i18n';
 import { ItemsService } from '../items/items.service';
 import { OccurrencesService } from './occurrences.service';
 
@@ -16,6 +17,7 @@ export class PlanService {
 
   async plan(user: User, from: Date, days: number): Promise<string> {
     const tz = user.timezone;
+    const m = messages(user.language);
     const start = DateTime.fromJSDate(from).setZone(tz);
     const end = start.plus({ days }).startOf('day').toJSDate();
     const items = await this.items.list(user.id, { activeOnly: true });
@@ -42,7 +44,7 @@ export class PlanService {
     let currentDay = '';
 
     for (const entry of entries) {
-      const day = formatLocal(entry.at, tz, 'cccc dd.MM');
+      const day = formatLocal(entry.at, tz, 'cccc dd.MM', m.locale);
       const isNewDay = day !== currentDay && days > 1;
 
       if (isNewDay) {
@@ -53,27 +55,28 @@ export class PlanService {
       lines.push(`${formatLocal(entry.at, tz, 'HH:mm')} ${entry.line}`);
     }
 
-    return lines.length > 0 ? lines.join('\n').trim() : 'Нічого не заплановано';
+    return lines.length > 0 ? lines.join('\n').trim() : m.plan.nothing;
   }
 
   async openList(user: User): Promise<string> {
     const pending = await this.occurrences.pending(user.id);
     const todos = await this.items.openTodos(user.id);
+    const m = messages(user.language);
     const lines: string[] = [];
 
     if (pending.length > 0) {
-      lines.push('<b>Незакриті</b>');
+      lines.push(m.plan.open);
 
       for (const occurrence of pending) {
         const sentAt = occurrence.sentAt ?? occurrence.createdAt;
         const marker = { problem: '⚠️', snoozed: '⏰' }[occurrence.status as string] ?? '•';
 
-        lines.push(`${marker} ${escapeHtml(occurrence.title)} · з ${formatLocal(sentAt, user.timezone)}`);
+        lines.push(`${marker} ${escapeHtml(occurrence.title)} · ${m.plan.since(formatLocal(sentAt, user.timezone))}`);
       }
     }
 
     if (todos.length > 0) {
-      lines.push('<b>Справи без дати</b> (/done id)');
+      lines.push(m.plan.todos);
 
       for (const todo of todos) {
         lines.push(`<code>#${todo.id}</code> ${escapeHtml(itemHeader(todo))}`);
@@ -87,17 +90,21 @@ export class PlanService {
     const checks = await this.items.list(user.id, { kind: 'check', activeOnly: true });
     if (checks.length === 0) return '';
 
+    const m = messages(user.language);
+
     const failing = checks.filter((check) => check.state.alerted);
-    if (failing.length === 0) return `🟢 Автоперевірки: ${checks.length}, усе ок`;
+    if (failing.length === 0) return m.plan.checksOk(checks.length);
 
     const names = failing.map((check) => escapeHtml(itemHeader(check))).join('\n');
 
-    return `🔴 У тривозі ${failing.length} з ${checks.length}:\n${names}`;
+    return `${m.plan.checksFailing(failing.length, checks.length)}\n${names}`;
   }
 
   async today(user: User, now = new Date()): Promise<string> {
+    const m = messages(user.language);
+    const date = formatLocal(now, user.timezone, 'cccc dd.MM', m.locale);
     const sections = [
-      `<b>📅 Сьогодні · ${formatLocal(now, user.timezone, 'cccc dd.MM')}</b>`,
+      `<b>${m.plan.today(date)}</b>`,
       await this.plan(user, now, 1),
       await this.openList(user),
       await this.checksSummary(user),

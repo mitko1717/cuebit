@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { Item } from '../entities/item.entity';
 import type { CheckState } from '../entities/types';
 import type { User } from '../entities/user.entity';
+import { messages } from '../i18n/i18n';
 import { ItemsService } from '../items/items.service';
 import { runCheckHandler, type CheckResult } from './check-handlers';
 
@@ -28,7 +29,8 @@ export class ChecksService {
 
   async evaluate(item: Item, user: User, now = new Date()): Promise<CheckOutcome> {
     const state: CheckState = { ...item.state };
-    const context = { trusted: user.role === 'admin' };
+    const m = messages(user.language);
+    const context = { trusted: user.role === 'admin', m };
     const result = await runCheckHandler(item.checkType ?? '', item.checkConfig, state as Record<string, unknown>, context);
     const threshold = Number(item.checkConfig.failuresBeforeAlert ?? 1);
     const muted = item.muteUntil !== null && item.muteUntil.getTime() > now.getTime();
@@ -40,10 +42,10 @@ export class ChecksService {
 
     if (result.fingerprint !== undefined) state.fingerprint = result.fingerprint;
 
-    if (fingerprintChanged && result.ok) alerts.push({ prefix: '🆕 Зміна', text: result.text, needsAction: true });
+    if (fingerprintChanged && result.ok) alerts.push({ prefix: m.checks.changed, text: result.text, needsAction: true });
 
     if (result.ok) {
-      if (state.alerted) alerts.push({ prefix: '✅ Відновлено', text: result.text, needsAction: false });
+      if (state.alerted) alerts.push({ prefix: m.checks.recovered, text: result.text, needsAction: false });
 
       state.fails = 0;
       state.alerted = false;
@@ -54,7 +56,7 @@ export class ChecksService {
       const shouldAlert = state.fails >= threshold && !state.alerted;
 
       if (shouldAlert) {
-        const streak = threshold > 1 ? `\n(${state.fails} перевірки поспіль)` : '';
+        const streak = threshold > 1 ? `\n${m.checks.streak(state.fails)}` : '';
 
         alerts.push({ text: `${result.text}${streak}`, needsAction: true });
         state.alerted = true;

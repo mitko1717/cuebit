@@ -17,7 +17,7 @@ export class AdminHandler implements BotHandler {
 
       const stats = await this.users.stats();
 
-      await replyHtml(ctx, `👥 Користувачів: ${stats.total} (активних ${stats.active}, заблокували бота ${stats.blocked})`);
+      await replyHtml(ctx, ctx.m.replies.stats(stats.total, stats.active, stats.blocked));
     });
   }
 }

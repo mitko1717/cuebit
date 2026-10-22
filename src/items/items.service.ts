@@ -6,6 +6,7 @@ import type { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialE
 import { firstRun, nextCronRun, parseWhen } from '../common/schedule';
 import { UserError } from '../common/user-error';
 import { appConfig } from '../config/app.config';
+import { messages } from '../i18n/i18n';
 import { Item } from '../entities/item.entity';
 import type { Kind } from '../entities/types';
 import type { User } from '../entities/user.entity';
@@ -46,7 +47,7 @@ export class ItemsService {
 
   async get(userId: number, id: number): Promise<Item> {
     const item = await this.items.findOne({ where: { id, userId }, relations: { project: true } });
-    if (!item) throw new UserError(`Запису #${id} немає`);
+    if (!item) throw new UserError((m) => m.items.notFound(id));
 
     return item;
   }
@@ -110,13 +111,13 @@ export class ItemsService {
   }
 
   async createFromForm(user: User, form: ItemForm): Promise<Item> {
-    if (!form.title) throw new UserError('Потрібна назва: «назва: ...»');
+    if (!form.title) throw new UserError((m) => m.form.titleRequired);
 
     const schedule = this.scheduleColumns(form.when, user);
     const kind: Kind = form.kind ?? (schedule.schedule ? 'task' : 'todo');
     const project = form.project ? await this.projects.get(user.id, form.project) : null;
 
-    if (kind === 'check' && !form.checkType) throw new UserError('Для автоперевірки потрібні «перевірка: http» і «конфіг: {...}»');
+    if (kind === 'check' && !form.checkType) throw new UserError((m) => m.form.checkRequiresConfig);
 
     return this.create(user, {
       key: form.key ?? null,
@@ -137,12 +138,14 @@ export class ItemsService {
 
   /** Default items every new user gets. */
   async createDefaults(user: User): Promise<void> {
+    const m = messages(user.language);
+
     await this.create(user, {
       key: 'digest-daily',
       kind: 'digest',
       emoji: '☀️',
-      title: 'План на день',
-      ...this.scheduleColumns('щодня 08:00', user),
+      title: m.items.defaultDigestTitle,
+      ...this.scheduleColumns(m.items.defaultDigestWhen, user),
     });
   }
 
@@ -198,14 +201,15 @@ export class ItemsService {
 
   private async assertWithinLimit(user: User): Promise<void> {
     const count = await this.items.countBy({ userId: user.id });
-    if (count >= this.config.maxItemsPerUser) throw new UserError(`Ліміт записів: ${this.config.maxItemsPerUser}. Видали зайві: /list, /del id`);
+    if (count >= this.config.maxItemsPerUser) throw new UserError((m) => m.items.limit(this.config.maxItemsPerUser));
   }
 
   private assertCheckAllowed(user: User, fields: Partial<Item>): void {
-    if (fields.kind !== 'check' || !fields.checkType) return;
+    const { checkType } = fields;
+    if (fields.kind !== 'check' || !checkType) return;
 
-    if (!CHECK_TYPES.includes(fields.checkType)) throw new UserError(`Невідомий тип перевірки «${fields.checkType}». Є: ${CHECK_TYPES.join(', ')}`);
+    if (!CHECK_TYPES.includes(checkType)) throw new UserError((m) => m.items.unknownCheck(checkType, CHECK_TYPES.join(', ')));
 
-    if (isAdminOnlyCheck(fields.checkType) && user.role !== 'admin') throw new UserError(`Перевірка «${fields.checkType}» використовує секрети сервера — доступна лише адміну`);
+    if (isAdminOnlyCheck(checkType) && user.role !== 'admin') throw new UserError((m) => m.items.checkAdminOnly(checkType));
   }
 }

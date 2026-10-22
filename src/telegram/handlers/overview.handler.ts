@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { Bot } from 'grammy';
-import { buildKeyboard, escapeHtml, KIND_LABEL } from '../../common/render';
+import { buildKeyboard, escapeHtml } from '../../common/render';
 import { formatLocal } from '../../common/schedule';
 import type { OccurrenceStatus } from '../../entities/types';
 import { ItemsService } from '../../items/items.service';
@@ -38,13 +38,13 @@ export class OverviewHandler implements BotHandler {
       const days = Math.min(Number(argsOf(ctx)) || 7, 31);
       const plan = await this.plan.plan(ctx.user, new Date(), days);
 
-      await replyHtml(ctx, `<b>🗓 План на ${days} дн.</b>\n${plan}`);
+      await replyHtml(ctx, `<b>${ctx.m.plan.title(days)}</b>\n${plan}`);
     });
 
     bot.command('open', async (ctx) => {
       const text = await this.plan.openList(ctx.user);
 
-      await replyHtml(ctx, text || 'Усе закрито 🎉');
+      await replyHtml(ctx, text || ctx.m.replies.allClosed);
     });
 
     bot.command('list', async (ctx) => {
@@ -52,14 +52,14 @@ export class OverviewHandler implements BotHandler {
       const items = await this.items.list(ctx.user.id, { projectSlug });
 
       if (items.length === 0) {
-        await replyHtml(ctx, 'Записів немає. Почни з /prompt або /add — деталі в /guide');
+        await replyHtml(ctx, ctx.m.replies.noItems);
         return;
       }
 
       const groups = new Map<string, string[]>();
 
       for (const item of items) {
-        const group = KIND_LABEL[item.kind];
+        const group = ctx.m.kinds[item.kind];
         const lines = groups.get(group) ?? [];
 
         lines.push(describeItem(item));
@@ -74,7 +74,7 @@ export class OverviewHandler implements BotHandler {
     bot.command('show', async (ctx) => {
       const item = await this.items.get(ctx.user.id, idArg(argsOf(ctx)));
 
-      await replyHtml(ctx, itemDetails(item));
+      await replyHtml(ctx, itemDetails(item, ctx.m));
     });
 
     bot.command('history', async (ctx) => {
@@ -90,7 +90,7 @@ export class OverviewHandler implements BotHandler {
         return `${STATUS_ICONS[row.status]} ${at} ${escapeHtml(row.title)}${notes}`;
       });
 
-      await replyHtml(ctx, lines.join('\n') || 'Історія порожня');
+      await replyHtml(ctx, lines.join('\n') || ctx.m.replies.noHistory);
     });
 
     bot.command('links', async (ctx) => {
@@ -99,7 +99,7 @@ export class OverviewHandler implements BotHandler {
       const withLinks = projects.filter((project) => project.links.length > 0);
 
       if (withLinks.length === 0) {
-        await replyHtml(ctx, 'Посилань немає. Додай: /plink slug Назва | https://...');
+        await replyHtml(ctx, ctx.m.replies.noLinks);
         return;
       }
 

@@ -5,6 +5,7 @@ import { UserError } from '../common/user-error';
 import type { Item } from '../entities/item.entity';
 import type { Occurrence } from '../entities/occurrence.entity';
 import type { User } from '../entities/user.entity';
+import { messages, type Messages } from '../i18n/i18n';
 import { ItemsService } from '../items/items.service';
 import { DeliveryService } from './delivery.service';
 import { OccurrencesService } from './occurrences.service';
@@ -16,6 +17,7 @@ interface ActionContext {
   now: Date;
   time: string;
   arg?: string;
+  m: Messages;
 }
 
 type ActionHandler = (context: ActionContext) => Promise<string>;
@@ -39,16 +41,17 @@ export class OccurrenceActionsService {
 
   async act(user: User, occurrenceId: number, action: string, arg?: string): Promise<string> {
     const handler = this.handlers[action];
-    if (!handler) throw new UserError('Невідома дія');
+    if (!handler) throw new UserError((m) => m.actions.unknown);
 
     const occurrence = await this.occurrences.find(user.id, occurrenceId);
     const item = occurrence ? await this.items.findWithRelations(occurrence.itemId) : null;
-    if (!occurrence || !item) return 'Не знайдено (видалено?)';
+    const m = messages(user.language);
+    if (!occurrence || !item) return m.actions.notFound;
 
     const now = new Date();
     const time = formatLocal(now, user.timezone, 'HH:mm');
 
-    return handler({ user, occurrence, item, now, time, arg });
+    return handler({ user, occurrence, item, now, time, arg, m });
   }
 
   /** Closes all open occurrences of an item and the item itself if it is a one-off. */
@@ -60,50 +63,50 @@ export class OccurrenceActionsService {
     await this.items.markOneOffDone(item, new Date());
   }
 
-  private async done({ occurrence, item, now, time }: ActionContext): Promise<string> {
+  private async done({ occurrence, item, now, time, m }: ActionContext): Promise<string> {
     await this.occurrences.update(occurrence, { status: 'done', actedAt: now });
     await this.items.markOneOffDone(item, now);
-    await this.delivery.finalize(occurrence, item, `✅ Зроблено · ${time}`);
+    await this.delivery.finalize(occurrence, item, m.actions.doneStatus(time));
 
-    return 'Зроблено ✅';
+    return m.actions.doneToast;
   }
 
-  private async snooze({ user, occurrence, item, now, arg }: ActionContext): Promise<string> {
+  private async snooze({ user, occurrence, item, now, arg, m }: ActionContext): Promise<string> {
     const until = this.snoozeUntil(arg, now, user);
-    const label = formatLocal(until, user.timezone);
+    const label = formatLocal(until, user.timezone, undefined, m.locale);
 
     await this.occurrences.update(occurrence, { status: 'snoozed', snoozeUntil: until, actedAt: now });
-    await this.delivery.finalize(occurrence, item, `⏰ Відкладено до ${label}`);
+    await this.delivery.finalize(occurrence, item, m.actions.snoozedStatus(label));
 
-    return `Нагадаю ${label}`;
+    return m.actions.snoozedToast(label);
   }
 
-  private async problem({ occurrence, item, now, time }: ActionContext): Promise<string> {
-    const statusLine = `⚠️ Є проблема · ${time} — відповідай на це повідомлення, щоб записати деталі`;
+  private async problem({ occurrence, item, now, time, m }: ActionContext): Promise<string> {
+    const statusLine = m.actions.problemStatus(time);
 
     await this.occurrences.update(occurrence, { status: 'problem', actedAt: now });
     await this.delivery.finalize(occurrence, item, statusLine);
 
-    return 'Записав як проблему';
+    return m.actions.problemToast;
   }
 
-  private async ack({ occurrence, item, now, time }: ActionContext): Promise<string> {
+  private async ack({ occurrence, item, now, time, m }: ActionContext): Promise<string> {
     await this.occurrences.update(occurrence, { status: 'done', actedAt: now });
-    await this.delivery.finalize(occurrence, item, `👀 Взяв у роботу · ${time}`);
+    await this.delivery.finalize(occurrence, item, m.actions.takenStatus(time));
 
-    return 'Ок';
+    return m.actions.takenToast;
   }
 
-  private async mute({ user, occurrence, item, now, arg }: ActionContext): Promise<string> {
+  private async mute({ user, occurrence, item, now, arg, m }: ActionContext): Promise<string> {
     const hours = Number(arg) || 3;
     const until = DateTime.fromJSDate(now).plus({ hours }).toJSDate();
     const label = formatLocal(until, user.timezone);
 
     await this.items.setMute(item, until);
     await this.occurrences.update(occurrence, { status: 'done', actedAt: now });
-    await this.delivery.finalize(occurrence, item, `🔕 Тиша до ${label}`);
+    await this.delivery.finalize(occurrence, item, m.actions.mutedStatus(label));
 
-    return `Тиша до ${label}`;
+    return m.actions.mutedToast(label);
   }
 
   private snoozeUntil(arg: string | undefined, now: Date, user: User): Date {

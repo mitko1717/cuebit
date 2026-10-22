@@ -22,6 +22,10 @@ export class User {
   @Column({ type: 'text', default: 'user' })
   role!: UserRole;
 
+  /** Interface language: 'uk' | 'en'. */
+  @Column({ type: 'text', default: 'uk' })
+  language!: string;
+
   @Column({ type: 'text', default: 'Europe/Kyiv' })
   timezone!: string;
 

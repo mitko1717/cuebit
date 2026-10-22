@@ -26,12 +26,12 @@ export class TransferHandler implements BotHandler {
       const slug = argsOf(ctx) || undefined;
       const data = await this.transfer.export(ctx.user, slug);
       const date = new Date().toISOString().slice(0, 10);
-      const caption = `Проєктів: ${data.projects.length}, записів: ${data.items.length}`;
+      const caption = ctx.m.transfer.exportCaption(data.projects.length, data.items.length);
 
       await this.telegram.sendDocument(ctx.chat!.id, JSON.stringify(data, null, 2), `cuebit-${slug ?? 'all'}-${date}.json`, caption);
     });
 
-    bot.command('import', (ctx) => replyHtml(ctx, 'Надішли JSON-файл з підписом <code>/import</code> — шаблон дає /prompt'));
+    bot.command('import', (ctx) => replyHtml(ctx, ctx.m.transfer.importHint));
 
     bot.on('message:document', async (ctx) => {
       const caption = ctx.message.caption ?? '';
@@ -40,7 +40,7 @@ export class TransferHandler implements BotHandler {
         const data = JSON.parse(await this.download(ctx)) as ExportData;
         const result = await this.transfer.import(ctx.user, data);
 
-        await replyHtml(ctx, `📥 Імпорт: проєктів ${result.projects}, нових записів ${result.created}, оновлено ${result.updated}.\nПеревір: /list · /plan`);
+        await replyHtml(ctx, ctx.m.transfer.imported(result.projects, result.created, result.updated));
         return;
       }
 
@@ -50,17 +50,17 @@ export class TransferHandler implements BotHandler {
         const content = await this.download(ctx);
 
         await this.projects.setContext(project, content);
-        await replyHtml(ctx, `📚 Контекст ${escapeHtml(project.name)} оновлено (${content.length} симв.)`);
+        await replyHtml(ctx, ctx.m.transfer.contextUpdated(escapeHtml(project.name), content.length));
         return;
       }
 
-      await replyHtml(ctx, 'Що з цим файлом? Підпис <code>/import</code> — для JSON, <code>/context slug</code> — для контексту.');
+      await replyHtml(ctx, ctx.m.transfer.unknownFile);
     });
   }
 
   private async download(ctx: BotContext): Promise<string> {
     const document = ctx.message?.document;
-    if (!document || (document.file_size ?? 0) > MAX_FILE_BYTES) throw new UserError('Файл завеликий (максимум 1 МБ)');
+    if (!document || (document.file_size ?? 0) > MAX_FILE_BYTES) throw new UserError((m) => m.transfer.fileTooLarge);
 
     const file = await ctx.getFile();
     const url = `https://api.telegram.org/file/bot${this.config.botToken}/${file.file_path}`;

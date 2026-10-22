@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
 import pg from 'pg';
+import { UserError } from '../common/user-error';
 import { sslFor } from '../database/data-source';
+import type { Messages } from '../i18n/i18n';
 import { assertPublicUrl } from './url-guard';
 
 export interface CheckResult {
@@ -15,6 +17,8 @@ type State = Record<string, unknown>;
 export interface CheckContext {
   /** Admins may target private hosts and use server-side secrets. */
   trusted: boolean;
+  /** Messages in the owner's language — results end up in their notifications. */
+  m: Messages;
 }
 
 type CheckHandler = (config: Config, state: State, context: CheckContext) => Promise<CheckResult>;
@@ -23,7 +27,7 @@ const DEFAULT_TIMEOUT_MS = 15_000;
 
 function str(config: Config, key: string, fallback?: string): string {
   const value = config[key] ?? fallback;
-  if (typeof value !== 'string' || value === '') throw new Error(`check_config.${key} не задано`);
+  if (typeof value !== 'string' || value === '') throw new UserError((m) => m.checks.notConfigured(key));
 
   return value;
 }
@@ -37,7 +41,7 @@ function num(config: Config, key: string, fallback: number): number {
 function secretFromEnv(config: Config, key: string): string {
   const envName = str(config, key);
   const value = process.env[envName];
-  if (!value) throw new Error(`env ${envName} не задано`);
+  if (!value) throw new UserError((m) => m.checks.envMissing(envName));
 
   return value;
 }
@@ -62,24 +66,24 @@ const http: CheckHandler = async (config, _state, context) => {
     // Untrusted users: no redirects, so a public URL can't bounce into a private network.
     response = await fetchWithTimeout(url, { redirect: context.trusted ? 'follow' : 'manual' });
   } catch (error) {
-    return { ok: false, text: `${url} → не відповідає (${(error as Error).name})` };
+    return { ok: false, text: context.m.checks.noResponse(url, (error as Error).name) };
   }
 
   const elapsed = Date.now() - startedAt;
   const body = contains ? await response.text() : '';
   const problems: string[] = [];
 
-  if (response.status !== expectStatus) problems.push(`статус ${response.status}`);
-  if (elapsed > maxMs) problems.push(`відповідь ${elapsed} мс > ${maxMs} мс`);
-  if (contains && !body.includes(contains)) problems.push(`немає «${contains}» у відповіді`);
+  if (response.status !== expectStatus) problems.push(context.m.checks.status(response.status));
+  if (elapsed > maxMs) problems.push(context.m.checks.slow(elapsed, maxMs));
+  if (contains && !body.includes(contains)) problems.push(context.m.checks.missingText(contains));
 
-  const summary = problems.length > 0 ? problems.join(', ') : `${response.status}, ${elapsed} мс`;
+  const summary = problems.length > 0 ? problems.join(', ') : context.m.checks.okSummary(response.status, elapsed);
 
   return { ok: problems.length === 0, text: `${url} → ${summary}` };
 };
 
 /** Telegram getWebhookInfo. config: tokenEnv, maxErrorAgeMinutes=60. Alerts on recent errors and URL change. */
-const telegramWebhook: CheckHandler = async (config) => {
+const telegramWebhook: CheckHandler = async (config, _state, context) => {
   const token = secretFromEnv(config, 'tokenEnv');
   const maxAgeMinutes = num(config, 'maxErrorAgeMinutes', 60);
   const response = await fetchWithTimeout(`https://api.telegram.org/bot${token}/getWebhookInfo`);
@@ -92,14 +96,14 @@ const telegramWebhook: CheckHandler = async (config) => {
   if (!payload.ok || !payload.result) return { ok: false, text: `getWebhookInfo: ${payload.description ?? response.status}` };
 
   const info = payload.result;
-  const host = info.url ? new URL(info.url).host : '(вебхук не встановлено)';
+  const host = info.url ? new URL(info.url).host : context.m.checks.webhookNotSet;
   const errorAgeMinutes = info.last_error_date ? (Date.now() / 1000 - info.last_error_date) / 60 : Infinity;
   const hasRecentError = errorAgeMinutes <= maxAgeMinutes;
   // Hash, not the raw URL: webhook URLs may carry a secret path.
   const fingerprint = createHash('sha256').update(info.url).digest('hex').slice(0, 16);
-  const lines = [`Вебхук: ${host}`, `У черзі: ${info.pending_update_count}`];
+  const lines = [context.m.checks.webhook(host), context.m.checks.queue(info.pending_update_count)];
 
-  if (hasRecentError) lines.push(`Помилка ${Math.round(errorAgeMinutes)} хв тому: ${info.last_error_message}`);
+  if (hasRecentError) lines.push(context.m.checks.webhookError(Math.round(errorAgeMinutes), info.last_error_message ?? ''));
 
   return { ok: !hasRecentError && Boolean(info.url), text: lines.join('\n'), fingerprint };
 };
@@ -112,11 +116,11 @@ const rss: CheckHandler = async (config, state, context) => {
 
   const matcher = typeof config.match === 'string' ? new RegExp(config.match, 'i') : null;
   const response = await fetchWithTimeout(url, { redirect: context.trusted ? 'follow' : 'manual' });
-  if (!response.ok) return { ok: false, text: `${url} → статус ${response.status}` };
+  if (!response.ok) return { ok: false, text: `${url} → ${context.m.checks.status(response.status)}` };
 
   const xml = await response.text();
   const entries = parseFeed(xml).filter((entry) => !matcher || matcher.test(entry.title));
-  if (entries.length === 0) return { ok: true, text: 'Записів немає', fingerprint: 'empty' };
+  if (entries.length === 0) return { ok: true, text: context.m.checks.noEntries, fingerprint: 'empty' };
 
   const previous = state.fingerprint as string | undefined;
   const previousIndex = entries.findIndex((entry) => entry.id === previous);
@@ -166,13 +170,13 @@ export function parseFeed(xml: string): FeedEntry[] {
  * One numeric value from a SQL query (read-only connection recommended).
  * config: urlEnv, query, alertIf: { op: lt|lte|gt|gte|eq|ne, value }, label?
  */
-const sql: CheckHandler = async (config) => {
+const sql: CheckHandler = async (config, _state, context) => {
   const connectionString = secretFromEnv(config, 'urlEnv');
   const query = str(config, 'query');
   const alertIf = config.alertIf as { op: string; value: number } | undefined;
-  const label = typeof config.label === 'string' ? config.label : 'Значення';
+  const label = typeof config.label === 'string' ? config.label : context.m.checks.defaultLabel;
 
-  if (!alertIf) throw new Error('check_config.alertIf не задано');
+  if (!alertIf) throw new UserError((m) => m.checks.notConfigured('alertIf'));
 
   const client = new pg.Client({
     connectionString,
@@ -204,7 +208,7 @@ const COMPARATORS: Record<string, (value: number, threshold: number) => boolean>
 
 function compare(value: number, op: string, threshold: number): boolean {
   const comparator = COMPARATORS[op];
-  if (!comparator) throw new Error(`Невідомий op «${op}». Є: ${Object.keys(COMPARATORS).join(', ')}`);
+  if (!comparator) throw new UserError((m) => m.checks.unknownOp(op, Object.keys(COMPARATORS).join(', ')));
 
   return comparator(value, threshold);
 }
@@ -232,13 +236,14 @@ export async function runCheckHandler(
   context: CheckContext,
 ): Promise<CheckResult> {
   const handler = CHECK_HANDLERS[type];
-  if (!handler) return { ok: false, text: `Невідомий тип перевірки «${type}». Є: ${Object.keys(CHECK_HANDLERS).join(', ')}` };
+  if (!handler) return { ok: false, text: context.m.checks.unknownType(type, CHECK_TYPES.join(', ')) };
 
   try {
-    if (isAdminOnlyCheck(type) && !context.trusted) throw new Error('ця перевірка доступна лише адміну');
+    if (isAdminOnlyCheck(type) && !context.trusted) throw new UserError((m) => m.checks.adminOnly);
 
     return await handler(config, state, context);
   } catch (error) {
-    return { ok: false, text: `Помилка перевірки: ${(error as Error).message}` };
+    const reason = error instanceof UserError ? error.render(context.m) : (error as Error).message;
+    return { ok: false, text: context.m.checks.failed(reason) };
   }
 }

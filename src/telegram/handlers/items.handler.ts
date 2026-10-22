@@ -13,7 +13,6 @@ import { OccurrenceActionsService } from '../../notifications/occurrence-actions
 import { ProjectsService } from '../../projects/projects.service';
 import { argsOf, describeItem, idArg, replyHtml, type BotContext, type BotHandler } from '../bot-context';
 
-const EDIT_FIELDS_HINT = 'Поля: назва, коли, текст, тип, проєкт, ескалація, кнопка, відкласти, емодзі, конфіг, перевірка, ключ';
 
 /** Creating and changing items: /add, /remind, /todo, /done, /edit, /link, /on, /off, /del, /run. */
 @Injectable()
@@ -29,17 +28,17 @@ export class ItemsHandler implements BotHandler {
   register(bot: Bot<BotContext>): void {
     bot.command('add', async (ctx) => {
       const form = parseForm(argsOf(ctx));
-      if (!form.title) throw new UserError('Потрібна назва: «назва: ...». Приклад форми — /help');
+      if (!form.title) throw new UserError((m) => m.form.titleRequired);
 
       const item = await this.items.createFromForm(ctx.user, form);
 
-      await replyHtml(ctx, `Додав:\n${describeItem(item)}`);
+      await replyHtml(ctx, `${ctx.m.replies.added}\n${describeItem(item)}`);
     });
 
     bot.command('remind', async (ctx) => {
       const [when, ...textParts] = argsOf(ctx).split('|');
       const title = textParts.join('|').trim();
-      if (!title) throw new UserError('Формат: /remind коли | текст. Напр.: /remind 2год | перевірити деплой');
+      if (!title) throw new UserError((m) => m.replies.remindFormat);
 
       const item = await this.items.createFromForm(ctx.user, {
         title,
@@ -48,9 +47,9 @@ export class ItemsHandler implements BotHandler {
         links: [],
         options: {},
       });
-      const at = item.nextRunAt ? formatLocal(item.nextRunAt, item.timezone, 'ccc dd.MM HH:mm') : '—';
+      const at = item.nextRunAt ? formatLocal(item.nextRunAt, item.timezone, 'ccc dd.MM HH:mm', ctx.m.locale) : '—';
 
-      await replyHtml(ctx, `Нагадаю ${at} · <code>#${item.id}</code>`);
+      await replyHtml(ctx, ctx.m.replies.willRemind(at, item.id));
     });
 
     bot.command('todo', async (ctx) => {
@@ -60,14 +59,14 @@ export class ItemsHandler implements BotHandler {
         const todos = await this.items.openTodos(ctx.user.id);
         const lines = todos.map((todo) => describeItem(todo));
 
-        await replyHtml(ctx, lines.join('\n') || 'Справ немає. Додай: /todo текст');
+        await replyHtml(ctx, lines.join('\n') || ctx.m.replies.noTodos);
         return;
       }
 
       const { project, title } = await this.splitProjectPrefix(ctx.user, text);
       const item = await this.items.createFromForm(ctx.user, { title, project, kind: 'todo', links: [], options: {} });
 
-      await replyHtml(ctx, `📌 Записав справу <code>#${item.id}</code>`);
+      await replyHtml(ctx, ctx.m.replies.todoSaved(item.id));
     });
 
     bot.command('done', async (ctx) => {
@@ -79,36 +78,36 @@ export class ItemsHandler implements BotHandler {
 
     bot.command('edit', async (ctx) => {
       const match = /^(\S+)\s+(\S+)\s*([\s\S]*)$/.exec(argsOf(ctx));
-      if (!match) throw new UserError(`Формат: /edit id поле значення. Напр.: /edit 5 коли щодня 19:00\n${EDIT_FIELDS_HINT}`);
+      if (!match) throw new UserError((m) => `${m.replies.editFormat}\n${m.replies.editFields}`);
 
       const item = await this.items.get(ctx.user.id, idArg(match[1]));
       const patch = await this.editPatch(ctx.user, item, resolveField(match[2]), match[3].trim());
       const updated = await this.items.update(ctx.user, item, patch);
 
-      await replyHtml(ctx, `Оновив:\n${describeItem(updated)}`);
+      await replyHtml(ctx, `${ctx.m.replies.updated}\n${describeItem(updated)}`);
     });
 
     bot.command('link', async (ctx) => {
       const match = /^(\S+)\s+([\s\S]+)$/.exec(argsOf(ctx));
-      if (!match) throw new UserError('Формат: /link id Назва | https://...');
+      if (!match) throw new UserError((m) => m.replies.linkFormat);
 
       const item = await this.items.get(ctx.user.id, idArg(match[1]));
       const links = [...item.links, parseLink(match[2])];
 
       await this.items.update(ctx.user, item, { links });
-      await replyHtml(ctx, `🔗 Посилань у #${item.id}: ${links.length}`);
+      await replyHtml(ctx, ctx.m.replies.linksCount(item.id, links.length));
     });
 
     bot.command('unlink', async (ctx) => {
       const [rawId, rawIndex] = argsOf(ctx).split(/\s+/);
       const item = await this.items.get(ctx.user.id, idArg(rawId ?? ''));
       const index = Number(rawIndex) - 1;
-      if (!item.links[index]) throw new UserError('Формат: /unlink id номер (номери — у /show id)');
+      if (!item.links[index]) throw new UserError((m) => m.replies.unlinkFormat);
 
       const links = item.links.filter((_, position) => position !== index);
 
       await this.items.update(ctx.user, item, { links });
-      await replyHtml(ctx, `Прибрав посилання. Залишилось: ${links.length}`);
+      await replyHtml(ctx, ctx.m.replies.linkRemoved(links.length));
     });
 
     bot.command(['on', 'off'], async (ctx) => {
@@ -120,14 +119,14 @@ export class ItemsHandler implements BotHandler {
       if (active && item.schedule) Object.assign(patch, this.items.scheduleColumns(item.schedule, ctx.user), { doneAt: null });
 
       await this.items.update(ctx.user, item, patch);
-      await replyHtml(ctx, `${active ? '▶️ Увімкнено' : '⏸ Вимкнено'}: ${escapeHtml(item.title)}`);
+      await replyHtml(ctx, `${active ? ctx.m.replies.enabled : ctx.m.replies.disabled}: ${escapeHtml(item.title)}`);
     });
 
     bot.command('del', async (ctx) => {
       const item = await this.items.get(ctx.user.id, idArg(argsOf(ctx)));
 
       await this.items.remove(ctx.user, item);
-      await replyHtml(ctx, `🗑 Видалено: ${escapeHtml(item.title)}`);
+      await replyHtml(ctx, ctx.m.replies.deleted(escapeHtml(item.title)));
     });
 
     bot.command('run', async (ctx) => {
@@ -194,7 +193,7 @@ export class ItemsHandler implements BotHandler {
         return { key: value || null };
 
       default:
-        throw new UserError(EDIT_FIELDS_HINT);
+        throw new UserError((m) => m.replies.editFields);
     }
   }
 }

@@ -24,14 +24,14 @@ export class ActionsHandler implements BotHandler {
       const target = ctx.message.reply_to_message;
 
       if (!target) {
-        await replyHtml(ctx, 'Не зрозумів. /help — команди, /guide — як усе працює');
+        await replyHtml(ctx, ctx.m.replies.notUnderstood);
         return;
       }
 
       const occurrence = await this.occurrences.findByMessage(ctx.user.id, ctx.chat.id, target.message_id);
 
       if (!occurrence) {
-        await replyHtml(ctx, 'Це не нагадування — нотатку нікуди записати');
+        await replyHtml(ctx, ctx.m.replies.notANotification);
         return;
       }
 

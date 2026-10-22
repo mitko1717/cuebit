@@ -6,11 +6,13 @@ import { Repository } from 'typeorm';
 import { UserError } from '../common/user-error';
 import { appConfig } from '../config/app.config';
 import { User } from '../entities/user.entity';
+import { isLang, langFromTelegram, type Lang } from '../i18n/i18n';
 
 export interface TelegramIdentity {
   id: number;
   username?: string;
   first_name?: string;
+  language_code?: string;
 }
 
 @Injectable()
@@ -52,6 +54,7 @@ export class UsersService {
       chatId: privateChatId,
       username: identity.username ?? null,
       firstName: identity.first_name ?? null,
+      language: langFromTelegram(identity.language_code),
       role: this.isAdmin(identity.id) ? 'admin' : 'user',
       timezone: this.config.defaultTimezone,
     });
@@ -79,7 +82,7 @@ export class UsersService {
 
   async setTimezone(user: User, timezone: string): Promise<User> {
     const isValid = DateTime.now().setZone(timezone).isValid;
-    if (!isValid) throw new UserError(`Невідома часова зона «${timezone}». Приклад: Europe/Kyiv, Europe/Warsaw`);
+    if (!isValid) throw new UserError((m) => m.users.unknownTimezone(timezone));
 
     user.timezone = timezone;
 
@@ -89,9 +92,17 @@ export class UsersService {
   async setHours(user: User, patch: { escalateHour?: number; defaultHour?: number }): Promise<User> {
     const hours = Object.values(patch);
     const isValid = hours.every((hour) => Number.isInteger(hour) && hour! >= 0 && hour! <= 23);
-    if (!isValid) throw new UserError('Година — число від 0 до 23');
+    if (!isValid) throw new UserError((m) => m.users.hourRange);
 
     Object.assign(user, patch);
+
+    return this.users.save(user);
+  }
+
+  async setLanguage(user: User, language: Lang): Promise<User> {
+    if (!isLang(language)) return user;
+
+    user.language = language;
 
     return this.users.save(user);
   }

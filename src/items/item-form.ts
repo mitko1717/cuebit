@@ -54,7 +54,7 @@ export function parseKind(raw: string): Kind {
   if ((KINDS as readonly string[]).includes(value)) return value as Kind;
 
   const alias = KIND_ALIASES[value];
-  if (!alias) throw new UserError(`Невідомий тип «${raw}». Є: ${KINDS.join(', ')}`);
+  if (!alias) throw new UserError((m) => m.form.unknownKind(raw, KINDS.join(', ')));
 
   return alias;
 }
@@ -62,7 +62,7 @@ export function parseKind(raw: string): Kind {
 export function parseLink(raw: string): Link {
   const [first, second] = raw.split('|').map((part) => part.trim());
   const url = second ?? first;
-  if (!url) throw new UserError('Формат посилання: Назва | https://...');
+  if (!url) throw new UserError((m) => m.form.linkFormat);
 
   const label = second ? first : url.replace(/^https?:\/\//, '').split('/')[0];
 
@@ -81,7 +81,7 @@ export function parseJsonObject(value: string): Record<string, unknown> {
 
     return parsed as Record<string, unknown>;
   } catch {
-    throw new UserError('конфіг має бути JSON-обʼєктом, напр.: {"url":"https://...","maxMs":3000}');
+    throw new UserError((m) => m.form.configJson);
   }
 }
 

@@ -80,7 +80,7 @@ describeDb('cuebit (Postgres + fake Telegram)', () => {
         message_id: updateId,
         date: 0,
         chat: { id: from, type: 'private' },
-        from: { id: from, is_bot: false, first_name: 'T' },
+        from: { id: from, is_bot: false, first_name: 'T', language_code: from === ADMIN ? 'uk' : 'en' },
         text,
         entities,
         ...extra,
@@ -348,18 +348,19 @@ describeDb('cuebit (Postgres + fake Telegram)', () => {
     const welcome = await say('/start', STRANGER);
     const stranger = (await users.findByTelegramId(STRANGER))!;
 
-    assert.match(welcome, /Привіт/);
+    assert.match(welcome, /Hi! I'm Cuebit/);
     assert.equal(stranger.role, 'user');
+    assert.equal(stranger.language, 'en');
 
     const adminItem = await items.findByKey(admin.id, 'pdr-growth-weekly');
 
-    assert.match(await say(`/show ${adminItem!.id}`, STRANGER), /немає/);
-    assert.match(await say('/list', STRANGER), /План на день/);
+    assert.match(await say(`/show ${adminItem!.id}`, STRANGER), /No item/);
+    assert.match(await say('/list', STRANGER), /Daily plan/);
     assert.doesNotMatch(await say('/list', STRANGER), /ПДР/);
 
     const sqlCheck = '/add\nтип: check\nколи: щогодини\nназва: db\nперевірка: sql\nконфіг: {"urlEnv":"X","query":"select 1","alertIf":{"op":"lt","value":1}}';
 
-    assert.match(await say(sqlCheck, STRANGER), /лише адміну/);
+    assert.match(await say(sqlCheck, STRANGER), /admin only/);
 
     await say('/add\nтип: check\nколи: щогодини\nназва: internal\nперевірка: http\nконфіг: {"url":"http://127.0.0.1:5432"}', STRANGER);
 
@@ -367,12 +368,12 @@ describeDb('cuebit (Postgres + fake Telegram)', () => {
     const result = await app.get(CheckAlertsService).run(internal, stranger);
 
     assert.equal(result.ok, false);
-    assert.match(result.text, /Внутрішні адреси/);
+    assert.match(result.text, /Internal addresses/);
 
     // Button presses on someone else's notification do nothing.
     const adminOccurrence = (await occurrences.history(admin.id, 1))[0];
 
-    assert.match(await actions.act(stranger, adminOccurrence.id, 'done'), /Не знайдено/);
+    assert.match(await actions.act(stranger, adminOccurrence.id, 'done'), /Not found/);
   });
 
   test('blocked user stops receiving and is skipped by the scheduler', async () => {
@@ -388,5 +389,22 @@ describeDb('cuebit (Postgres + fake Telegram)', () => {
 
     await say('/today', STRANGER);
     assert.equal((await users.findByTelegramId(STRANGER))?.blockedAt, null, 'coming back unblocks');
+  });
+
+  test('language: /lang switches replies, buttons and errors', async () => {
+    assert.match(await say('/settings', STRANGER), /Settings/);
+    assert.match(await say('/remind someday | x', STRANGER), /Can't parse/);
+    assert.match(await say('/lang uk', STRANGER), /Мову змінено/);
+    assert.match(await say('/settings', STRANGER), /Налаштування/);
+    assert.match(await say('/remind колись | x', STRANGER), /Не розумію/);
+
+    const english = (await users.findByTelegramId(STRANGER))!;
+
+    await users.setLanguage(english, 'en');
+
+    const item = (await items.list(english.id, { kind: 'digest' }))[0];
+
+    await app.get(DeliveryService).fire({ ...item, kind: 'task' }, english);
+    assert.deepEqual(sent.at(-1)!.buttons.slice(-3), ['✅ Done', '⏰ +2 h', '⏰ Tomorrow']);
   });
 });

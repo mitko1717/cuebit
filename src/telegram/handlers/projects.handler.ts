@@ -25,14 +25,14 @@ export class ProjectsHandler implements BotHandler {
       const projects = await this.projects.list(ctx.user.id);
 
       if (projects.length === 0) {
-        await replyHtml(ctx, 'Проєктів немає. Створи: <code>/project myapp 🚀 Мій застосунок</code>, далі /prompt myapp');
+        await replyHtml(ctx, ctx.m.replies.noProjects);
         return;
       }
 
       const lines = projects.map((project) => {
         const context = project.contextUpdatedAt
-          ? `контекст ${project.context.length} симв., ${formatLocal(project.contextUpdatedAt, ctx.user.timezone, 'dd.MM.yyyy')}`
-          : '⚠️ без контексту';
+          ? ctx.m.replies.contextInfo(project.context.length, formatLocal(project.contextUpdatedAt, ctx.user.timezone, 'dd.MM.yyyy'))
+          : ctx.m.replies.noContextMark;
 
         return `${project.emoji} <code>${project.slug}</code> ${escapeHtml(project.name)} · 🔗 ${project.links.length} · ${context}`;
       });
@@ -42,46 +42,46 @@ export class ProjectsHandler implements BotHandler {
 
     bot.command('project', async (ctx) => {
       const match = /^(\S+)\s+(\S+)\s+(.+)$/.exec(argsOf(ctx));
-      if (!match) throw new UserError('Формат: /project slug емодзі Назва. Напр.: /project quiz 🧠 Quiz Network');
+      if (!match) throw new UserError((m) => m.replies.projectFormat);
 
       const project = await this.projects.upsert(ctx.user.id, { slug: match[1], emoji: match[2], name: match[3].trim() });
-      const next = project.context ? '' : `\nДалі — контекст: /prompt ${project.slug} (через AI-агента) або /context ${project.slug} текст`;
+      const next = project.context ? '' : ctx.m.replies.projectNext(project.slug);
 
-      await replyHtml(ctx, `${project.emoji} ${escapeHtml(project.name)} (<code>${project.slug}</code>) збережено${next}`);
+      await replyHtml(ctx, `${project.emoji} ${ctx.m.replies.projectSaved(escapeHtml(project.name), project.slug)}${next}`);
     });
 
     bot.command('delproject', async (ctx) => {
       const project = await this.projects.get(ctx.user.id, argsOf(ctx));
 
       await this.projects.remove(project);
-      await replyHtml(ctx, `🗑 Проєкт ${escapeHtml(project.name)} видалено. Його записи лишились без проєкту (/list).`);
+      await replyHtml(ctx, ctx.m.replies.projectDeleted(escapeHtml(project.name)));
     });
 
     bot.command('plink', async (ctx) => {
       const match = /^(\S+)\s+([\s\S]+)$/.exec(argsOf(ctx));
-      if (!match) throw new UserError('Формат: /plink slug Назва | https://...');
+      if (!match) throw new UserError((m) => m.replies.plinkFormat);
 
       const project = await this.projects.get(ctx.user.id, match[1]);
 
       await this.projects.addLink(project, parseLink(match[2]));
-      await replyHtml(ctx, `🔗 Додав до ${escapeHtml(project.name)}`);
+      await replyHtml(ctx, ctx.m.replies.plinkAdded(escapeHtml(project.name)));
     });
 
     bot.command('context', async (ctx) => {
       const match = /^(\S+)\s*([\s\S]*)$/.exec(argsOf(ctx));
-      if (!match) throw new UserError('Формат: /context slug — показати; /context slug текст — замінити; або .md-файл з підписом /context slug');
+      if (!match) throw new UserError((m) => m.replies.contextFormat);
 
       const project = await this.projects.get(ctx.user.id, match[1]);
       const newContext = match[2].trim();
 
       if (newContext) {
         await this.projects.setContext(project, newContext);
-        await replyHtml(ctx, `📚 Контекст ${escapeHtml(project.name)} оновлено (${newContext.length} симв.). Онови нагадування: /prompt ${project.slug}`);
+        await replyHtml(ctx, ctx.m.replies.contextReplaced(escapeHtml(project.name), newContext.length, project.slug));
         return;
       }
 
       if (!project.context) {
-        await replyHtml(ctx, `Контексту ще немає. /prompt ${project.slug} — згенерувати через агента, або /context ${project.slug} текст`);
+        await replyHtml(ctx, ctx.m.replies.noContext(project.slug));
         return;
       }
 
@@ -98,13 +98,8 @@ export class ProjectsHandler implements BotHandler {
       const project = slug ? await this.projects.get(ctx.user.id, slug) : null;
       const prompt = await this.prompts.agentPrompt(ctx.user, project);
       const filename = `prompt-${project?.slug ?? 'new-project'}.md`;
-      const steps = [
-        '🤖 <b>Промпт для AI-агента</b>',
-        '1. Відкрий агента, який знає проєкт (де ти його розробляв) — у ньому вже є код і контекст.',
-        '2. Віддай йому цей файл (або вміст) як завдання.',
-        '3. Агент поверне JSON — надішли файл сюди з підписом <code>/import</code>.',
-        project ? 'У промпті вже є поточний контекст і записи — агент оновить їх, не дублюючи.' : 'Порада: спершу створи проєкт (/project), тоді /prompt slug додасть його поточний стан.',
-      ];
+      const hint = project ? ctx.m.replies.promptHasState : ctx.m.replies.promptNoProject;
+      const steps = [...ctx.m.replies.promptSteps, hint];
 
       await this.telegram.sendDocument(ctx.chat!.id, prompt, filename);
       await replyHtml(ctx, steps.join('\n'));

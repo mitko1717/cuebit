@@ -26,7 +26,7 @@ export class ProjectsService {
 
   async get(userId: number, slug: string): Promise<Project> {
     const project = await this.find(userId, slug);
-    if (!project) throw new UserError(`Немає проєкту «${slug}». Створи: /project ${slug} 📁 Назва`);
+    if (!project) throw new UserError((m) => m.projects.notFound(slug));
 
     return project;
   }
@@ -36,7 +36,7 @@ export class ProjectsService {
     input: { slug: string; name: string; emoji?: string; links?: Link[]; context?: string },
   ): Promise<Project> {
     const slug = input.slug.toLowerCase();
-    if (!SLUG_RE.test(slug)) throw new UserError(`Некоректний slug «${input.slug}»: латиниця, цифри, - або _, до 32 символів`);
+    if (!SLUG_RE.test(slug)) throw new UserError((m) => m.projects.invalidSlug(input.slug));
 
     const project = (await this.find(userId, slug)) ?? this.projects.create({ userId, slug, links: [], context: '' });
 
@@ -57,7 +57,7 @@ export class ProjectsService {
   }
 
   async removeLink(project: Project, index: number): Promise<Project> {
-    if (!project.links[index]) throw new UserError('Немає посилання з таким номером');
+    if (!project.links[index]) throw new UserError((m) => m.projects.noSuchLink);
 
     project.links = project.links.filter((_, position) => position !== index);
 
@@ -72,7 +72,7 @@ export class ProjectsService {
 
   private assignContext(project: Project, context: string): void {
     const trimmed = context.trim();
-    if (trimmed.length > this.config.maxContextChars) throw new UserError(`Контекст задовгий: ${trimmed.length} символів, максимум ${this.config.maxContextChars}`);
+    if (trimmed.length > this.config.maxContextChars) throw new UserError((m) => m.projects.contextTooLong(trimmed.length, this.config.maxContextChars));
 
     project.context = trimmed;
     project.contextUpdatedAt = new Date();

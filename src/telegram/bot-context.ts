@@ -1,12 +1,13 @@
 import type { Bot, Context } from 'grammy';
-import { chunkText, escapeHtml, itemHeader, KIND_LABEL } from '../common/render';
+import { chunkText, escapeHtml, itemHeader } from '../common/render';
 import { formatLocal } from '../common/schedule';
 import { UserError } from '../common/user-error';
 import type { Item } from '../entities/item.entity';
 import type { User } from '../entities/user.entity';
+import type { Messages } from '../i18n/i18n';
 
-/** grammY context with the resolved Cuebit user. */
-export type BotContext = Context & { user: User };
+/** grammY context with the resolved Cuebit user and their messages. */
+export type BotContext = Context & { user: User; m: Messages };
 
 export interface BotHandler {
   register(bot: Bot<BotContext>): void;
@@ -20,7 +21,7 @@ export function argsOf(ctx: Context): string {
 
 export function idArg(raw: string): number {
   const id = Number(raw.replace('#', ''));
-  if (!Number.isInteger(id) || id <= 0) throw new UserError('Потрібен id запису, напр.: /show 12 (id — у /list)');
+  if (!Number.isInteger(id) || id <= 0) throw new UserError((m) => m.errors.idRequired);
 
   return id;
 }
@@ -39,32 +40,33 @@ export function describeItem(item: Item): string {
   return `<code>#${item.id}</code> ${escapeHtml(itemHeader(item))}${nextRun}${paused}${done}`;
 }
 
-export function itemDetails(item: Item): string {
+export function itemDetails(item: Item, m: Messages): string {
+  const d = m.details;
   const cron = item.cron ? ` <code>${escapeHtml(item.cron)}</code>` : '';
-  const nextRun = item.nextRunAt ? formatLocal(item.nextRunAt, item.timezone, 'ccc dd.MM.yyyy HH:mm') : '—';
+  const nextRun = item.nextRunAt ? formatLocal(item.nextRunAt, item.timezone, 'ccc dd.MM.yyyy HH:mm', m.locale) : '—';
   const lines = [
     `<b>${escapeHtml(itemHeader(item))}</b>  <code>#${item.id}</code>`,
-    `Тип: ${item.kind} (${KIND_LABEL[item.kind]})`,
-    `Проєкт: ${item.project?.slug ?? '—'}`,
-    `Коли: ${escapeHtml(item.schedule ?? 'без дати')}${cron}`,
-    `Наступний: ${nextRun}`,
-    `Активний: ${item.active ? 'так' : 'ні'} · Ескалація: ${item.escalate ? 'так' : 'ні'}`,
+    `${d.kind}: ${item.kind} (${m.kinds[item.kind]})`,
+    `${d.project}: ${item.project?.slug ?? '—'}`,
+    `${d.when}: ${escapeHtml(item.schedule ?? d.undated)}${cron}`,
+    `${d.next}: ${nextRun}`,
+    `${d.active}: ${item.active ? d.yes : d.no} · ${d.escalation}: ${item.escalate ? d.yes : d.no}`,
   ];
 
-  if (item.key) lines.push(`Ключ: <code>${escapeHtml(item.key)}</code>`);
+  if (item.key) lines.push(`${d.key}: <code>${escapeHtml(item.key)}</code>`);
 
   if (item.checkType) {
-    lines.push(`Перевірка: ${item.checkType} <code>${escapeHtml(JSON.stringify(item.checkConfig))}</code>`);
+    lines.push(`${d.check}: ${item.checkType} <code>${escapeHtml(JSON.stringify(item.checkConfig))}</code>`);
 
-    if (item.state.lastText) lines.push(`Останній результат: ${item.state.alerted ? '🔴' : '🟢'} ${escapeHtml(item.state.lastText)}`);
+    if (item.state.lastText) lines.push(`${d.lastResult}: ${item.state.alerted ? '🔴' : '🟢'} ${escapeHtml(item.state.lastText)}`);
   }
 
-  if (item.muteUntil && item.muteUntil > new Date()) lines.push(`🔕 Тиша до ${formatLocal(item.muteUntil, item.timezone)}`);
+  if (item.muteUntil && item.muteUntil > new Date()) lines.push(d.mutedUntil(formatLocal(item.muteUntil, item.timezone)));
 
   if (item.links.length > 0) {
     const links = item.links.map((link, index) => `${index + 1}. ${escapeHtml(link.label)} — ${escapeHtml(link.url)}`);
 
-    lines.push(`Посилання:\n${links.join('\n')}`);
+    lines.push(`${d.links}:\n${links.join('\n')}`);
   }
 
   if (item.body) lines.push(`\n${escapeHtml(item.body)}`);
