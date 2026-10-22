@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { Bot } from 'grammy';
-import { NotificationsService } from '../../notifications/notifications.service';
+import { OccurrenceActionsService } from '../../notifications/occurrence-actions.service';
 import { OccurrencesService } from '../../notifications/occurrences.service';
 import { replyHtml, type BotContext, type BotHandler } from '../bot-context';
 
@@ -8,14 +8,14 @@ import { replyHtml, type BotContext, type BotHandler } from '../bot-context';
 @Injectable()
 export class ActionsHandler implements BotHandler {
   constructor(
-    private readonly notifications: NotificationsService,
+    private readonly actions: OccurrenceActionsService,
     private readonly occurrences: OccurrencesService,
   ) {}
 
   register(bot: Bot<BotContext>): void {
     bot.callbackQuery(/^a:(\w+):(\d+)(?::(\w+))?$/, async (ctx) => {
       const [, action, rawId, arg] = ctx.match;
-      const toast = await this.notifications.act(ctx.user, Number(rawId), action, arg);
+      const toast = await this.actions.act(ctx.user, Number(rawId), action, arg);
 
       await ctx.answerCallbackQuery({ text: toast });
     });

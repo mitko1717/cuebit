@@ -3,7 +3,7 @@ import type { ConfigType } from '@nestjs/config';
 import { SchedulerRegistry } from '@nestjs/schedule';
 import { CronJob } from 'cron';
 import { appConfig } from '../config/app.config';
-import { NotificationsService } from '../notifications/notifications.service';
+import { DueProcessor } from '../notifications/due-processor.service';
 
 const JOB_NAME = 'cuebit-tick';
 
@@ -17,7 +17,7 @@ export class SchedulerService implements OnApplicationBootstrap {
   private running = false;
 
   constructor(
-    private readonly notifications: NotificationsService,
+    private readonly due: DueProcessor,
     private readonly registry: SchedulerRegistry,
     @Inject(appConfig.KEY) private readonly config: ConfigType<typeof appConfig>,
   ) {}
@@ -43,11 +43,11 @@ export class SchedulerService implements OnApplicationBootstrap {
     this.running = true;
 
     try {
-      const processed = await this.notifications.processDue(now);
+      const processed = await this.due.processDue(now);
 
-      await this.notifications.processSnoozed(now);
-      await this.notifications.processEscalations(now);
-      await this.notifications.retryFailedSends();
+      await this.due.processSnoozed(now);
+      await this.due.processEscalations(now);
+      await this.due.retryFailedSends();
 
       if (processed > 0) this.logger.log(`tick: ${processed} item(s)`);
     } catch (error) {

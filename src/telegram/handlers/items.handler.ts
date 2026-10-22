@@ -7,7 +7,9 @@ import type { Item } from '../../entities/item.entity';
 import type { User } from '../../entities/user.entity';
 import { parseBool, parseForm, parseJsonObject, parseKind, parseLink, resolveField } from '../../items/item-form';
 import { ItemsService } from '../../items/items.service';
-import { NotificationsService } from '../../notifications/notifications.service';
+import { CheckAlertsService } from '../../notifications/check-alerts.service';
+import { DueProcessor } from '../../notifications/due-processor.service';
+import { OccurrenceActionsService } from '../../notifications/occurrence-actions.service';
 import { ProjectsService } from '../../projects/projects.service';
 import { argsOf, describeItem, idArg, replyHtml, type BotContext, type BotHandler } from '../bot-context';
 
@@ -19,7 +21,9 @@ export class ItemsHandler implements BotHandler {
   constructor(
     private readonly items: ItemsService,
     private readonly projects: ProjectsService,
-    private readonly notifications: NotificationsService,
+    private readonly actions: OccurrenceActionsService,
+    private readonly checkAlerts: CheckAlertsService,
+    private readonly due: DueProcessor,
   ) {}
 
   register(bot: Bot<BotContext>): void {
@@ -69,7 +73,7 @@ export class ItemsHandler implements BotHandler {
     bot.command('done', async (ctx) => {
       const item = await this.items.get(ctx.user.id, idArg(argsOf(ctx)));
 
-      await this.notifications.complete(ctx.user, item);
+      await this.actions.complete(ctx.user, item);
       await replyHtml(ctx, `✅ ${escapeHtml(item.title)}`);
     });
 
@@ -130,13 +134,13 @@ export class ItemsHandler implements BotHandler {
       const item = await this.items.get(ctx.user.id, idArg(argsOf(ctx)));
 
       if (item.kind === 'check') {
-        const result = await this.notifications.runCheck(item, ctx.user);
+        const result = await this.checkAlerts.run(item, ctx.user);
 
         await replyHtml(ctx, `${result.ok ? '🟢' : '🔴'} ${escapeHtml(result.text)}`);
         return;
       }
 
-      await this.notifications.runItem(item, ctx.user);
+      await this.due.runItem(item, ctx.user);
     });
   }
 

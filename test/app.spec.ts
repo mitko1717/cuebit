@@ -8,7 +8,10 @@ import type { DataSource } from 'typeorm';
 import type { User } from '../src/entities/user.entity';
 import { ItemsService } from '../src/items/items.service';
 import { TransferService, type ExportData } from '../src/items/transfer.service';
-import { NotificationsService } from '../src/notifications/notifications.service';
+import { CheckAlertsService } from '../src/notifications/check-alerts.service';
+import { DeliveryService } from '../src/notifications/delivery.service';
+import { DueProcessor } from '../src/notifications/due-processor.service';
+import { OccurrenceActionsService } from '../src/notifications/occurrence-actions.service';
 import { OccurrencesService } from '../src/notifications/occurrences.service';
 import { PlanService } from '../src/notifications/plan.service';
 import { SchedulerService } from '../src/scheduler/scheduler.service';
@@ -61,7 +64,8 @@ describeDb('cuebit (Postgres + fake Telegram)', () => {
   let bot: Bot;
   let users: UsersService;
   let items: ItemsService;
-  let notifications: NotificationsService;
+  let due: DueProcessor;
+  let actions: OccurrenceActionsService;
   let occurrences: OccurrencesService;
   let admin: User;
   let updateId = 1;
@@ -122,7 +126,8 @@ describeDb('cuebit (Postgres + fake Telegram)', () => {
     dataSource = app.get(getDataSourceToken());
     users = app.get(UsersService);
     items = app.get(ItemsService);
-    notifications = app.get(NotificationsService);
+    due = app.get(DueProcessor);
+    actions = app.get(OccurrenceActionsService);
     occurrences = app.get(OccurrencesService);
     app.get(BotService).setup();
   });
@@ -163,7 +168,7 @@ describeDb('cuebit (Postgres + fake Telegram)', () => {
 
   test('reminder: buttons, done, next run in the future', async () => {
     await makeDue('pdr-video-weekdays');
-    await notifications.processDue(new Date());
+    await due.processDue(new Date());
 
     const message = sent.at(-1)!;
 
@@ -177,15 +182,15 @@ describeDb('cuebit (Postgres + fake Telegram)', () => {
 
     assert.ok(item!.nextRunAt! > new Date());
     assert.equal(occurrence.escalateAt, null, 'daily video has no escalation');
-    assert.equal(await notifications.act(admin, occurrence.id, 'done'), 'Зроблено ✅');
+    assert.equal(await actions.act(admin, occurrence.id, 'done'), 'Зроблено ✅');
     assert.match(edits.at(-1)!.text, /✅ Зроблено/);
   });
 
   test('a new run marks the previous unfinished one as missed', async () => {
     await makeDue('pdr-video-weekdays');
-    await notifications.processDue(new Date());
+    await due.processDue(new Date());
     await makeDue('pdr-video-weekdays');
-    await notifications.processDue(new Date());
+    await due.processDue(new Date());
 
     const item = await items.findByKey(admin.id, 'pdr-video-weekdays');
     const history = await occurrences.history(admin.id, 2, item!.id);
@@ -219,7 +224,7 @@ describeDb('cuebit (Postgres + fake Telegram)', () => {
     assert.equal(mine(), before + 1, 'escalated once');
     assert.match(lastText(), /🔁 Нагадую ще раз/);
 
-    await notifications.act(admin, occurrence.id, 'snz', '2');
+    await actions.act(admin, occurrence.id, 'snz', '2');
     await scheduler.tick(minutes(60));
     assert.equal((await occurrences.find(admin.id, occurrence.id))?.status, 'snoozed');
 
@@ -227,7 +232,7 @@ describeDb('cuebit (Postgres + fake Telegram)', () => {
     assert.equal((await occurrences.find(admin.id, occurrence.id))?.status, 'sent');
     assert.match(lastText(), /⏰ Відкладене/);
 
-    await notifications.act(admin, occurrence.id, 'done');
+    await actions.act(admin, occurrence.id, 'done');
 
     const closed = await items.get(admin.id, task.id);
 
@@ -242,7 +247,7 @@ describeDb('cuebit (Postgres + fake Telegram)', () => {
 
     for (let run = 0; run < 4; run += 1) {
       await makeDue('pdr-check-api-health');
-      await notifications.processDue(new Date());
+      await due.processDue(new Date());
     }
 
     const alerts = sent.slice(before);
@@ -254,7 +259,7 @@ describeDb('cuebit (Postgres + fake Telegram)', () => {
 
     healthStatus = 200;
     await makeDue('pdr-check-api-health');
-    await notifications.processDue(new Date());
+    await due.processDue(new Date());
     assert.match(lastText(), /✅ Відновлено/);
 
     const check = await items.findByKey(admin.id, 'pdr-check-api-health');
@@ -266,7 +271,7 @@ describeDb('cuebit (Postgres + fake Telegram)', () => {
 
     for (let run = 0; run < 3; run += 1) {
       await makeDue('pdr-check-api-health');
-      await notifications.processDue(new Date());
+      await due.processDue(new Date());
     }
 
     assert.equal(sent.length, silentBefore);
@@ -280,7 +285,7 @@ describeDb('cuebit (Postgres + fake Telegram)', () => {
     assert.match(plan, /огляд тижня/);
 
     await makeDue('digest-daily');
-    await notifications.processDue(new Date());
+    await due.processDue(new Date());
 
     const digest = lastText();
 
@@ -328,7 +333,7 @@ describeDb('cuebit (Postgres + fake Telegram)', () => {
 
   test('reply to a notification is saved as a note', async () => {
     const item = await items.findByKey(admin.id, 'pdr-growth-weekly');
-    const occurrence = await notifications.fire(item!, admin);
+    const occurrence = await app.get(DeliveryService).fire(item!, admin);
     const stored = await occurrences.find(admin.id, occurrence.id);
 
     await say('масштабувати TikTok', ADMIN, {
@@ -359,7 +364,7 @@ describeDb('cuebit (Postgres + fake Telegram)', () => {
     await say('/add\nтип: check\nколи: щогодини\nназва: internal\nперевірка: http\nконфіг: {"url":"http://127.0.0.1:5432"}', STRANGER);
 
     const internal = (await items.list(stranger.id, { kind: 'check' }))[0];
-    const result = await notifications.runCheck(internal, stranger);
+    const result = await app.get(CheckAlertsService).run(internal, stranger);
 
     assert.equal(result.ok, false);
     assert.match(result.text, /Внутрішні адреси/);
@@ -367,7 +372,7 @@ describeDb('cuebit (Postgres + fake Telegram)', () => {
     // Button presses on someone else's notification do nothing.
     const adminOccurrence = (await occurrences.history(admin.id, 1))[0];
 
-    assert.match(await notifications.act(stranger, adminOccurrence.id, 'done'), /Не знайдено/);
+    assert.match(await actions.act(stranger, adminOccurrence.id, 'done'), /Не знайдено/);
   });
 
   test('blocked user stops receiving and is skipped by the scheduler', async () => {
@@ -378,7 +383,7 @@ describeDb('cuebit (Postgres + fake Telegram)', () => {
 
     const before = sent.filter((message) => message.chatId === STRANGER).length;
 
-    await notifications.processDue(new Date());
+    await due.processDue(new Date());
     assert.equal(sent.filter((message) => message.chatId === STRANGER).length, before);
 
     await say('/today', STRANGER);
