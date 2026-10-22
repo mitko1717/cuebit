@@ -41,15 +41,11 @@ export class UsersService {
 
     if (existing) {
       const refreshed = await this.refresh(existing, identity);
-
       return { user: refreshed, created: false };
     }
 
     const mayRegister = this.config.registrationOpen || this.isAdmin(identity.id);
-
-    if (!mayRegister) {
-      return null;
-    }
+    if (!mayRegister) return null;
 
     const user = this.users.create({
       telegramId: identity.id,
@@ -71,9 +67,7 @@ export class UsersService {
       || user.role !== role
       || user.blockedAt !== null;
 
-    if (!changed) {
-      return user;
-    }
+    if (!changed) return user;
 
     user.username = identity.username ?? null;
     user.firstName = identity.first_name ?? null;
@@ -85,10 +79,7 @@ export class UsersService {
 
   async setTimezone(user: User, timezone: string): Promise<User> {
     const isValid = DateTime.now().setZone(timezone).isValid;
-
-    if (!isValid) {
-      throw new UserError(`Невідома часова зона «${timezone}». Приклад: Europe/Kyiv, Europe/Warsaw`);
-    }
+    if (!isValid) throw new UserError(`Невідома часова зона «${timezone}». Приклад: Europe/Kyiv, Europe/Warsaw`);
 
     user.timezone = timezone;
 
@@ -98,10 +89,7 @@ export class UsersService {
   async setHours(user: User, patch: { escalateHour?: number; defaultHour?: number }): Promise<User> {
     const hours = Object.values(patch);
     const isValid = hours.every((hour) => Number.isInteger(hour) && hour! >= 0 && hour! <= 23);
-
-    if (!isValid) {
-      throw new UserError('Година — число від 0 до 23');
-    }
+    if (!isValid) throw new UserError('Година — число від 0 до 23');
 
     Object.assign(user, patch);
 

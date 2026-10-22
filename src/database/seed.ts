@@ -36,21 +36,13 @@ async function main(): Promise<void> {
   const app = await NestFactory.createApplicationContext(SeedModule, { logger: ['error', 'warn', 'log'] });
   const config = app.get<ConfigType<typeof appConfig>>(appConfig.KEY);
   const telegramId = Number(process.argv[3] ?? config.adminIds[0]);
-
-  if (!Number.isFinite(telegramId)) {
-    throw new Error('Pass a Telegram id: npm run seed -- seed/seed.json <telegramId> (or set ADMIN_IDS)');
-  }
+  if (!Number.isFinite(telegramId)) throw new Error('Pass a Telegram id: npm run seed -- seed/seed.json <telegramId> (or set ADMIN_IDS)');
 
   const users = app.get(UsersService);
   const resolved = await users.resolve({ id: telegramId }, telegramId);
+  if (!resolved) throw new Error('Registration is closed for this id');
 
-  if (!resolved) {
-    throw new Error('Registration is closed for this id');
-  }
-
-  if (resolved.created) {
-    await app.get(ItemsService).createDefaults(resolved.user);
-  }
+  if (resolved.created) await app.get(ItemsService).createDefaults(resolved.user);
 
   const data = JSON.parse(readFileSync(file, 'utf8')) as ExportData;
   const result = await app.get(TransferService).import(resolved.user, data);

@@ -38,18 +38,12 @@ export class ChecksService {
       && state.fingerprint !== undefined
       && result.fingerprint !== state.fingerprint;
 
-    if (result.fingerprint !== undefined) {
-      state.fingerprint = result.fingerprint;
-    }
+    if (result.fingerprint !== undefined) state.fingerprint = result.fingerprint;
 
-    if (fingerprintChanged && result.ok) {
-      alerts.push({ prefix: '🆕 Зміна', text: result.text, needsAction: true });
-    }
+    if (fingerprintChanged && result.ok) alerts.push({ prefix: '🆕 Зміна', text: result.text, needsAction: true });
 
     if (result.ok) {
-      if (state.alerted) {
-        alerts.push({ prefix: '✅ Відновлено', text: result.text, needsAction: false });
-      }
+      if (state.alerted) alerts.push({ prefix: '✅ Відновлено', text: result.text, needsAction: false });
 
       state.fails = 0;
       state.alerted = false;

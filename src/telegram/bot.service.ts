@@ -49,7 +49,6 @@ export class BotService implements OnApplicationBootstrap, OnApplicationShutdown
 
     if (!this.config.pollingEnabled) {
       this.logger.log('polling disabled (BOT_POLLING=false)');
-
       return;
     }
 
@@ -64,16 +63,12 @@ export class BotService implements OnApplicationBootstrap, OnApplicationShutdown
   }
 
   async onApplicationShutdown(): Promise<void> {
-    if (this.bot.isRunning()) {
-      await this.bot.stop();
-    }
+    if (this.bot.isRunning()) await this.bot.stop();
   }
 
   /** Exposed for tests: handle a raw update without polling. */
   setup(): void {
-    if (this.isSetUp) {
-      return;
-    }
+    if (this.isSetUp) return;
 
     this.isSetUp = true;
     this.bot.use((ctx, next) => this.authenticate(ctx, next));
@@ -90,16 +85,12 @@ export class BotService implements OnApplicationBootstrap, OnApplicationShutdown
   /** Private chats only; resolves (or registers) the user and runs onboarding for newcomers. */
   private async authenticate(ctx: BotContext, next: () => Promise<void>): Promise<void> {
     const isPrivate = ctx.chat?.type === 'private';
-
-    if (!ctx.from || !isPrivate || ctx.from.is_bot) {
-      return;
-    }
+    if (!ctx.from || !isPrivate || ctx.from.is_bot) return;
 
     const resolved = await this.users.resolve(ctx.from, ctx.chat!.id);
 
     if (!resolved) {
       await ctx.reply('Реєстрація зараз закрита.');
-
       return;
     }
 
@@ -111,10 +102,7 @@ export class BotService implements OnApplicationBootstrap, OnApplicationShutdown
       this.logger.log(`new user ${resolved.user.id}`);
 
       const isStart = ctx.message?.text?.startsWith('/start');
-
-      if (isStart) {
-        return;
-      }
+      if (isStart) return;
     }
 
     await next();
@@ -126,10 +114,7 @@ export class BotService implements OnApplicationBootstrap, OnApplicationShutdown
     } catch (error) {
       const isUserError = error instanceof UserError;
       const isBadJson = error instanceof SyntaxError;
-
-      if (!isUserError && !isBadJson) {
-        this.logger.error(`[user ${ctx.user?.id}] ${(error as Error).message}`, (error as Error).stack);
-      }
+      if (!isUserError && !isBadJson) this.logger.error(`[user ${ctx.user?.id}] ${(error as Error).message}`, (error as Error).stack);
 
       const text = isUserError
         ? (error as Error).message
@@ -139,7 +124,6 @@ export class BotService implements OnApplicationBootstrap, OnApplicationShutdown
 
       if (ctx.callbackQuery) {
         await ctx.answerCallbackQuery({ text: text.slice(0, 190), show_alert: true }).catch(() => undefined);
-
         return;
       }
 
@@ -151,7 +135,6 @@ export class BotService implements OnApplicationBootstrap, OnApplicationShutdown
     this.bot.command('stats', async (ctx, next) => {
       if (ctx.user.role !== 'admin') {
         await next();
-
         return;
       }
 

@@ -23,10 +23,7 @@ export class PlanService {
 
     for (const item of items) {
       const isService = item.kind === 'check' || item.kind === 'digest';
-
-      if (isService) {
-        continue;
-      }
+      if (isService) continue;
 
       const line = `${escapeHtml(itemHeader(item))} <code>#${item.id}</code>`;
 
@@ -88,16 +85,10 @@ export class PlanService {
 
   async checksSummary(user: User): Promise<string> {
     const checks = await this.items.list(user.id, { kind: 'check', activeOnly: true });
-
-    if (checks.length === 0) {
-      return '';
-    }
+    if (checks.length === 0) return '';
 
     const failing = checks.filter((check) => check.state.alerted);
-
-    if (failing.length === 0) {
-      return `🟢 Автоперевірки: ${checks.length}, усе ок`;
-    }
+    if (failing.length === 0) return `🟢 Автоперевірки: ${checks.length}, усе ок`;
 
     const names = failing.map((check) => escapeHtml(itemHeader(check))).join('\n');
 

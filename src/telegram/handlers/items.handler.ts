@@ -25,10 +25,7 @@ export class ItemsHandler implements BotHandler {
   register(bot: Bot<BotContext>): void {
     bot.command('add', async (ctx) => {
       const form = parseForm(argsOf(ctx));
-
-      if (!form.title) {
-        throw new UserError('Потрібна назва: «назва: ...». Приклад форми — /help');
-      }
+      if (!form.title) throw new UserError('Потрібна назва: «назва: ...». Приклад форми — /help');
 
       const item = await this.items.createFromForm(ctx.user, form);
 
@@ -38,10 +35,7 @@ export class ItemsHandler implements BotHandler {
     bot.command('remind', async (ctx) => {
       const [when, ...textParts] = argsOf(ctx).split('|');
       const title = textParts.join('|').trim();
-
-      if (!title) {
-        throw new UserError('Формат: /remind коли | текст. Напр.: /remind 2год | перевірити деплой');
-      }
+      if (!title) throw new UserError('Формат: /remind коли | текст. Напр.: /remind 2год | перевірити деплой');
 
       const item = await this.items.createFromForm(ctx.user, {
         title,
@@ -63,7 +57,6 @@ export class ItemsHandler implements BotHandler {
         const lines = todos.map((todo) => describeItem(todo));
 
         await replyHtml(ctx, lines.join('\n') || 'Справ немає. Додай: /todo текст');
-
         return;
       }
 
@@ -82,10 +75,7 @@ export class ItemsHandler implements BotHandler {
 
     bot.command('edit', async (ctx) => {
       const match = /^(\S+)\s+(\S+)\s*([\s\S]*)$/.exec(argsOf(ctx));
-
-      if (!match) {
-        throw new UserError(`Формат: /edit id поле значення. Напр.: /edit 5 коли щодня 19:00\n${EDIT_FIELDS_HINT}`);
-      }
+      if (!match) throw new UserError(`Формат: /edit id поле значення. Напр.: /edit 5 коли щодня 19:00\n${EDIT_FIELDS_HINT}`);
 
       const item = await this.items.get(ctx.user.id, idArg(match[1]));
       const patch = await this.editPatch(ctx.user, item, resolveField(match[2]), match[3].trim());
@@ -96,10 +86,7 @@ export class ItemsHandler implements BotHandler {
 
     bot.command('link', async (ctx) => {
       const match = /^(\S+)\s+([\s\S]+)$/.exec(argsOf(ctx));
-
-      if (!match) {
-        throw new UserError('Формат: /link id Назва | https://...');
-      }
+      if (!match) throw new UserError('Формат: /link id Назва | https://...');
 
       const item = await this.items.get(ctx.user.id, idArg(match[1]));
       const links = [...item.links, parseLink(match[2])];
@@ -112,10 +99,7 @@ export class ItemsHandler implements BotHandler {
       const [rawId, rawIndex] = argsOf(ctx).split(/\s+/);
       const item = await this.items.get(ctx.user.id, idArg(rawId ?? ''));
       const index = Number(rawIndex) - 1;
-
-      if (!item.links[index]) {
-        throw new UserError('Формат: /unlink id номер (номери — у /show id)');
-      }
+      if (!item.links[index]) throw new UserError('Формат: /unlink id номер (номери — у /show id)');
 
       const links = item.links.filter((_, position) => position !== index);
 
@@ -129,9 +113,7 @@ export class ItemsHandler implements BotHandler {
       const patch: Partial<Item> = { active };
 
       // Re-enabling: schedule from now, don't replay the past.
-      if (active && item.schedule) {
-        Object.assign(patch, this.items.scheduleColumns(item.schedule, ctx.user), { doneAt: null });
-      }
+      if (active && item.schedule) Object.assign(patch, this.items.scheduleColumns(item.schedule, ctx.user), { doneAt: null });
 
       await this.items.update(ctx.user, item, patch);
       await replyHtml(ctx, `${active ? '▶️ Увімкнено' : '⏸ Вимкнено'}: ${escapeHtml(item.title)}`);
@@ -151,7 +133,6 @@ export class ItemsHandler implements BotHandler {
         const result = await this.notifications.runCheck(item, ctx.user);
 
         await replyHtml(ctx, `${result.ok ? '🟢' : '🔴'} ${escapeHtml(result.text)}`);
-
         return;
       }
 
@@ -163,10 +144,7 @@ export class ItemsHandler implements BotHandler {
   private async splitProjectPrefix(user: User, text: string): Promise<{ project?: string; title: string }> {
     const match = /^(\S+):\s+([\s\S]+)$/.exec(text);
     const project = match ? await this.projects.find(user.id, match[1]) : null;
-
-    if (!match || !project) {
-      return { title: text };
-    }
+    if (!match || !project) return { title: text };
 
     return { project: project.slug, title: match[2] };
   }
@@ -187,7 +165,6 @@ export class ItemsHandler implements BotHandler {
 
       case 'project': {
         const project = value ? await this.projects.get(user.id, value) : null;
-
         return { projectId: project?.id ?? null };
       }
 

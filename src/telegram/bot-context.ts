@@ -20,10 +20,7 @@ export function argsOf(ctx: Context): string {
 
 export function idArg(raw: string): number {
   const id = Number(raw.replace('#', ''));
-
-  if (!Number.isInteger(id) || id <= 0) {
-    throw new UserError('Потрібен id запису, напр.: /show 12 (id — у /list)');
-  }
+  if (!Number.isInteger(id) || id <= 0) throw new UserError('Потрібен id запису, напр.: /show 12 (id — у /list)');
 
   return id;
 }
@@ -54,21 +51,15 @@ export function itemDetails(item: Item): string {
     `Активний: ${item.active ? 'так' : 'ні'} · Ескалація: ${item.escalate ? 'так' : 'ні'}`,
   ];
 
-  if (item.key) {
-    lines.push(`Ключ: <code>${escapeHtml(item.key)}</code>`);
-  }
+  if (item.key) lines.push(`Ключ: <code>${escapeHtml(item.key)}</code>`);
 
   if (item.checkType) {
     lines.push(`Перевірка: ${item.checkType} <code>${escapeHtml(JSON.stringify(item.checkConfig))}</code>`);
 
-    if (item.state.lastText) {
-      lines.push(`Останній результат: ${item.state.alerted ? '🔴' : '🟢'} ${escapeHtml(item.state.lastText)}`);
-    }
+    if (item.state.lastText) lines.push(`Останній результат: ${item.state.alerted ? '🔴' : '🟢'} ${escapeHtml(item.state.lastText)}`);
   }
 
-  if (item.muteUntil && item.muteUntil > new Date()) {
-    lines.push(`🔕 Тиша до ${formatLocal(item.muteUntil, item.timezone)}`);
-  }
+  if (item.muteUntil && item.muteUntil > new Date()) lines.push(`🔕 Тиша до ${formatLocal(item.muteUntil, item.timezone)}`);
 
   if (item.links.length > 0) {
     const links = item.links.map((link, index) => `${index + 1}. ${escapeHtml(link.label)} — ${escapeHtml(link.url)}`);
@@ -76,9 +67,7 @@ export function itemDetails(item: Item): string {
     lines.push(`Посилання:\n${links.join('\n')}`);
   }
 
-  if (item.body) {
-    lines.push(`\n${escapeHtml(item.body)}`);
-  }
+  if (item.body) lines.push(`\n${escapeHtml(item.body)}`);
 
   return lines.join('\n');
 }

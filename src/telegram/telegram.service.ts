@@ -26,20 +26,15 @@ export class TelegramService {
   async send(chatId: number, text: string, keyboard?: InlineKeyboard): Promise<number> {
     try {
       const message = await this.bot.api.sendMessage(chatId, text, { ...BASE_OPTIONS, reply_markup: keyboard });
-
       return message.message_id;
     } catch (error) {
       this.rethrowIfGone(error);
 
       const isButtonError = error instanceof GrammyError && /BUTTON|URL/i.test(error.description);
-
-      if (!isButtonError || !keyboard) {
-        throw error;
-      }
+      if (!isButtonError || !keyboard) throw error;
 
       const fallback = `${text}\n\n⚠️ ${escapeHtml((error as GrammyError).description)}`;
       const message = await this.bot.api.sendMessage(chatId, fallback, BASE_OPTIONS);
-
       return message.message_id;
     }
   }
@@ -63,8 +58,6 @@ export class TelegramService {
     const isGone = error instanceof GrammyError
       && (error.error_code === 403 || /chat not found/i.test(error.description));
 
-    if (isGone) {
-      throw new RecipientGoneError(error.description);
-    }
+    if (isGone) throw new RecipientGoneError(error.description);
   }
 }

@@ -72,7 +72,6 @@ export class NotificationsService {
 
         if (!isRegular) {
           await this.occurrences.update(occurrence, { status: 'missed' });
-
           return;
         }
 
@@ -94,13 +93,11 @@ export class NotificationsService {
   async runItem(item: Item, user: User, now = new Date()): Promise<void> {
     if (item.kind === 'check') {
       await this.runCheck(item, user, now);
-
       return;
     }
 
     if (item.kind === 'digest') {
       await this.sendDigest(item, user, now);
-
       return;
     }
 
@@ -123,10 +120,7 @@ export class NotificationsService {
 
   private escalateAt(item: Item, user: User, sentAt: Date): Date | null {
     const allowed = item.escalate && !SERVICE_KINDS.has(item.kind);
-
-    if (!allowed) {
-      return null;
-    }
+    if (!allowed) return null;
 
     const candidate = nextMorning(sentAt, item.timezone, user.escalateHour, 0);
     const collidesWithNextRun = item.nextRunAt !== null && item.nextRunAt.getTime() <= candidate.getTime();
@@ -157,7 +151,6 @@ export class NotificationsService {
     } catch (error) {
       await this.occurrences.update(occurrence, { status: 'error', attempts: occurrence.attempts + 1 });
       await this.handleSendError(user, error);
-
       return false;
     }
   }
@@ -168,10 +161,7 @@ export class NotificationsService {
     patch: Partial<Occurrence>,
   ): Promise<void> {
     const item = await this.items.findWithRelations(occurrence.itemId);
-
-    if (!item || item.user!.blockedAt) {
-      return;
-    }
+    if (!item || item.user!.blockedAt) return;
 
     await this.finalize(occurrence, item, '⤵️ Нагадав ще раз нижче');
     await this.occurrences.update(occurrence, patch);
@@ -184,7 +174,6 @@ export class NotificationsService {
     if (error instanceof RecipientGoneError) {
       this.logger.warn(`user ${user.id} is unreachable: ${error.message}`);
       await this.users.markBlocked(user.id);
-
       return;
     }
 
@@ -193,9 +182,7 @@ export class NotificationsService {
 
   /** Appends a status line to a sent message and keeps only its link buttons. */
   async finalize(occurrence: Occurrence, item: Item, statusLine: string): Promise<void> {
-    if (!occurrence.chatId || !occurrence.messageId) {
-      return;
-    }
+    if (!occurrence.chatId || !occurrence.messageId) return;
 
     const text = `${occurrence.text}\n\n<i>${escapeHtml(statusLine)}</i>`;
 
@@ -207,10 +194,7 @@ export class NotificationsService {
   async act(user: User, occurrenceId: number, action: string, arg?: string): Promise<string> {
     const occurrence = await this.occurrences.find(user.id, occurrenceId);
     const item = occurrence ? await this.items.findWithRelations(occurrence.itemId) : null;
-
-    if (!occurrence || !item) {
-      return 'Не знайдено (видалено?)';
-    }
+    if (!occurrence || !item) return 'Не знайдено (видалено?)';
 
     const now = new Date();
     const time = formatLocal(now, user.timezone, 'HH:mm');
@@ -220,7 +204,6 @@ export class NotificationsService {
         await this.occurrences.update(occurrence, { status: 'done', actedAt: now });
         await this.items.markOneOffDone(item, now);
         await this.finalize(occurrence, item, `✅ Зроблено · ${time}`);
-
         return 'Зроблено ✅';
       }
 
@@ -230,21 +213,18 @@ export class NotificationsService {
 
         await this.occurrences.update(occurrence, { status: 'snoozed', snoozeUntil: until, actedAt: now });
         await this.finalize(occurrence, item, `⏰ Відкладено до ${label}`);
-
         return `Нагадаю ${label}`;
       }
 
       case 'prob': {
         await this.occurrences.update(occurrence, { status: 'problem', actedAt: now });
         await this.finalize(occurrence, item, `⚠️ Є проблема · ${time} — відповідай на це повідомлення, щоб записати деталі`);
-
         return 'Записав як проблему';
       }
 
       case 'ack': {
         await this.occurrences.update(occurrence, { status: 'done', actedAt: now });
         await this.finalize(occurrence, item, `👀 Взяв у роботу · ${time}`);
-
         return 'Ок';
       }
 
@@ -256,7 +236,6 @@ export class NotificationsService {
         await this.items.setMute(item, until);
         await this.occurrences.update(occurrence, { status: 'done', actedAt: now });
         await this.finalize(occurrence, item, `🔕 Тиша до ${label}`);
-
         return `Тиша до ${label}`;
       }
 

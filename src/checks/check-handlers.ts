@@ -23,10 +23,7 @@ const DEFAULT_TIMEOUT_MS = 15_000;
 
 function str(config: Config, key: string, fallback?: string): string {
   const value = config[key] ?? fallback;
-
-  if (typeof value !== 'string' || value === '') {
-    throw new Error(`check_config.${key} не задано`);
-  }
+  if (typeof value !== 'string' || value === '') throw new Error(`check_config.${key} не задано`);
 
   return value;
 }
@@ -40,10 +37,7 @@ function num(config: Config, key: string, fallback: number): number {
 function secretFromEnv(config: Config, key: string): string {
   const envName = str(config, key);
   const value = process.env[envName];
-
-  if (!value) {
-    throw new Error(`env ${envName} не задано`);
-  }
+  if (!value) throw new Error(`env ${envName} не задано`);
 
   return value;
 }
@@ -55,10 +49,7 @@ async function fetchWithTimeout(url: string, init: RequestInit = {}, timeoutMs =
 /** HTTP status + latency. config: url, expectStatus=200, maxMs=3000, contains? */
 const http: CheckHandler = async (config, _state, context) => {
   const url = str(config, 'url');
-
-  if (!context.trusted) {
-    await assertPublicUrl(url);
-  }
+  if (!context.trusted) await assertPublicUrl(url);
 
   const expectStatus = num(config, 'expectStatus', 200);
   const maxMs = num(config, 'maxMs', 3000);
@@ -78,17 +69,9 @@ const http: CheckHandler = async (config, _state, context) => {
   const body = contains ? await response.text() : '';
   const problems: string[] = [];
 
-  if (response.status !== expectStatus) {
-    problems.push(`статус ${response.status}`);
-  }
-
-  if (elapsed > maxMs) {
-    problems.push(`відповідь ${elapsed} мс > ${maxMs} мс`);
-  }
-
-  if (contains && !body.includes(contains)) {
-    problems.push(`немає «${contains}» у відповіді`);
-  }
+  if (response.status !== expectStatus) problems.push(`статус ${response.status}`);
+  if (elapsed > maxMs) problems.push(`відповідь ${elapsed} мс > ${maxMs} мс`);
+  if (contains && !body.includes(contains)) problems.push(`немає «${contains}» у відповіді`);
 
   const summary = problems.length > 0 ? problems.join(', ') : `${response.status}, ${elapsed} мс`;
 
@@ -106,9 +89,7 @@ const telegramWebhook: CheckHandler = async (config) => {
     result?: { url: string; pending_update_count: number; last_error_date?: number; last_error_message?: string };
   };
 
-  if (!payload.ok || !payload.result) {
-    return { ok: false, text: `getWebhookInfo: ${payload.description ?? response.status}` };
-  }
+  if (!payload.ok || !payload.result) return { ok: false, text: `getWebhookInfo: ${payload.description ?? response.status}` };
 
   const info = payload.result;
   const host = info.url ? new URL(info.url).host : '(вебхук не встановлено)';
@@ -118,9 +99,7 @@ const telegramWebhook: CheckHandler = async (config) => {
   const fingerprint = createHash('sha256').update(info.url).digest('hex').slice(0, 16);
   const lines = [`Вебхук: ${host}`, `У черзі: ${info.pending_update_count}`];
 
-  if (hasRecentError) {
-    lines.push(`Помилка ${Math.round(errorAgeMinutes)} хв тому: ${info.last_error_message}`);
-  }
+  if (hasRecentError) lines.push(`Помилка ${Math.round(errorAgeMinutes)} хв тому: ${info.last_error_message}`);
 
   return { ok: !hasRecentError && Boolean(info.url), text: lines.join('\n'), fingerprint };
 };
@@ -129,23 +108,15 @@ const telegramWebhook: CheckHandler = async (config) => {
 const rss: CheckHandler = async (config, state, context) => {
   const url = str(config, 'url');
 
-  if (!context.trusted) {
-    await assertPublicUrl(url);
-  }
+  if (!context.trusted) await assertPublicUrl(url);
 
   const matcher = typeof config.match === 'string' ? new RegExp(config.match, 'i') : null;
   const response = await fetchWithTimeout(url, { redirect: context.trusted ? 'follow' : 'manual' });
-
-  if (!response.ok) {
-    return { ok: false, text: `${url} → статус ${response.status}` };
-  }
+  if (!response.ok) return { ok: false, text: `${url} → статус ${response.status}` };
 
   const xml = await response.text();
   const entries = parseFeed(xml).filter((entry) => !matcher || matcher.test(entry.title));
-
-  if (entries.length === 0) {
-    return { ok: true, text: 'Записів немає', fingerprint: 'empty' };
-  }
+  if (entries.length === 0) return { ok: true, text: 'Записів немає', fingerprint: 'empty' };
 
   const previous = state.fingerprint as string | undefined;
   const previousIndex = entries.findIndex((entry) => entry.id === previous);
@@ -201,9 +172,7 @@ const sql: CheckHandler = async (config) => {
   const alertIf = config.alertIf as { op: string; value: number } | undefined;
   const label = typeof config.label === 'string' ? config.label : 'Значення';
 
-  if (!alertIf) {
-    throw new Error('check_config.alertIf не задано');
-  }
+  if (!alertIf) throw new Error('check_config.alertIf не задано');
 
   const client = new pg.Client({
     connectionString,
@@ -218,7 +187,6 @@ const sql: CheckHandler = async (config) => {
     const firstValue = rows[0] ? Object.values(rows[0])[0] : null;
     const value = Number(firstValue);
     const triggered = compare(value, alertIf.op, alertIf.value);
-
     return { ok: !triggered, text: `${label}: ${value}` };
   } finally {
     await client.end();
@@ -236,10 +204,7 @@ const COMPARATORS: Record<string, (value: number, threshold: number) => boolean>
 
 function compare(value: number, op: string, threshold: number): boolean {
   const comparator = COMPARATORS[op];
-
-  if (!comparator) {
-    throw new Error(`Невідомий op «${op}». Є: ${Object.keys(COMPARATORS).join(', ')}`);
-  }
+  if (!comparator) throw new Error(`Невідомий op «${op}». Є: ${Object.keys(COMPARATORS).join(', ')}`);
 
   return comparator(value, threshold);
 }
@@ -267,15 +232,10 @@ export async function runCheckHandler(
   context: CheckContext,
 ): Promise<CheckResult> {
   const handler = CHECK_HANDLERS[type];
-
-  if (!handler) {
-    return { ok: false, text: `Невідомий тип перевірки «${type}». Є: ${Object.keys(CHECK_HANDLERS).join(', ')}` };
-  }
+  if (!handler) return { ok: false, text: `Невідомий тип перевірки «${type}». Є: ${Object.keys(CHECK_HANDLERS).join(', ')}` };
 
   try {
-    if (isAdminOnlyCheck(type) && !context.trusted) {
-      throw new Error('ця перевірка доступна лише адміну');
-    }
+    if (isAdminOnlyCheck(type) && !context.trusted) throw new Error('ця перевірка доступна лише адміну');
 
     return await handler(config, state, context);
   } catch (error) {

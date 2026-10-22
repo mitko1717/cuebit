@@ -37,29 +37,17 @@ export class ScheduleError extends UserError {}
 export function parseWhen(input: string, ctx: ParseContext): ParsedWhen {
   const text = input.trim().toLowerCase().replace(/\s+/g, ' ');
 
-  if (NONE_WORDS.includes(text)) {
-    return { type: 'none' };
-  }
+  if (NONE_WORDS.includes(text)) return { type: 'none' };
 
-  if (text.startsWith('cron ')) {
-    return { type: 'cron', cron: validateCron(text.slice(5).trim(), ctx.tz) };
-  }
+  if (text.startsWith('cron ')) return { type: 'cron', cron: validateCron(text.slice(5).trim(), ctx.tz) };
 
-  if (CRON_RE.test(text) && /^[\d*/,\-\sa-z]+$/.test(text) && !text.includes(':')) {
-    return { type: 'cron', cron: validateCron(text, ctx.tz) };
-  }
+  if (CRON_RE.test(text) && /^[\d*/,\-\sa-z]+$/.test(text) && !text.includes(':')) return { type: 'cron', cron: validateCron(text, ctx.tz) };
 
   const recurring = parseRecurring(text, ctx);
-
-  if (recurring) {
-    return { type: 'cron', cron: validateCron(recurring, ctx.tz) };
-  }
+  if (recurring) return { type: 'cron', cron: validateCron(recurring, ctx.tz) };
 
   const runAt = parseOnce(text, ctx);
-
-  if (runAt) {
-    return { type: 'once', runAt };
-  }
+  if (runAt) return { type: 'once', runAt };
 
   throw new ScheduleError(`Не розумію «${input}». Приклади: щодня 9:00 · пт 17:00 · пн,чт 11:00 · щомісяця 1 10:00 · щогодини · кожні 3год · 2026-10-24 10:00 · завтра · 2год`);
 }
@@ -68,23 +56,17 @@ function parseRecurring(text: string, ctx: ParseContext): string | null {
   const [head, ...rest] = text.split(' ');
   const tail = rest.join(' ');
 
-  if (HOURLY_WORDS.includes(text)) {
-    return '0 * * * *';
-  }
+  if (HOURLY_WORDS.includes(text)) return '0 * * * *';
 
-  if (EVERY_WORDS.includes(head)) {
-    return everyToCron(tail);
-  }
+  if (EVERY_WORDS.includes(head)) return everyToCron(tail);
 
   if (DAILY_WORDS.includes(head)) {
     const { hour, minute } = parseTimeOrDefault(tail, ctx);
-
     return `${minute} ${hour} * * *`;
   }
 
   if (WEEKDAYS_WORDS.includes(head)) {
     const { hour, minute } = parseTimeOrDefault(tail, ctx);
-
     return `${minute} ${hour} * * 1-5`;
   }
 
@@ -92,20 +74,15 @@ function parseRecurring(text: string, ctx: ParseContext): string | null {
     const [days, ...timeParts] = rest;
     const dayList = parseNumberList(days, 1, 31, 'день місяця');
     const { hour, minute } = parseTimeOrDefault(timeParts.join(' '), ctx);
-
     return `${minute} ${hour} ${dayList} * *`;
   }
 
   if (YEARLY_WORDS.includes(head)) {
     const [date, ...timeParts] = rest;
     const match = /^(\d{1,2})\.(\d{1,2})$/.exec(date ?? '');
-
-    if (!match) {
-      throw new ScheduleError('Для «щороку» вкажи дату як ДД.ММ, напр.: щороку 19.09 10:00');
-    }
+    if (!match) throw new ScheduleError('Для «щороку» вкажи дату як ДД.ММ, напр.: щороку 19.09 10:00');
 
     const { hour, minute } = parseTimeOrDefault(timeParts.join(' '), ctx);
-
     return `${minute} ${hour} ${Number(match[1])} ${Number(match[2])} *`;
   }
 
@@ -113,7 +90,6 @@ function parseRecurring(text: string, ctx: ParseContext): string | null {
 
   if (weekdays) {
     const { hour, minute } = parseTimeOrDefault(tail, ctx);
-
     return `${minute} ${hour} * * ${weekdays}`;
   }
 
@@ -122,31 +98,20 @@ function parseRecurring(text: string, ctx: ParseContext): string | null {
 
 function everyToCron(tail: string): string {
   const match = DURATION_RE.exec(tail.replace(/\s+/g, ''));
-
-  if (!match) {
-    throw new ScheduleError('Приклад: кожні 10хв · кожні 2год');
-  }
+  if (!match) throw new ScheduleError('Приклад: кожні 10хв · кожні 2год');
 
   const amount = Number(match[1]);
   const unit = unitOf(match[2]);
 
-  if (unit === 'm' && amount >= 1 && amount < 60) {
-    return `*/${amount} * * * *`;
-  }
-
-  if (unit === 'h' && amount >= 1 && amount < 24) {
-    return `0 */${amount} * * *`;
-  }
+  if (unit === 'm' && amount >= 1 && amount < 60) return `*/${amount} * * * *`;
+  if (unit === 'h' && amount >= 1 && amount < 24) return `0 */${amount} * * *`;
 
   throw new ScheduleError('«кожні» підтримує 1–59 хв або 1–23 год');
 }
 
 function parseWeekdays(token: string): string | null {
   const parts = token.split(/[,+]/).filter(Boolean);
-
-  if (parts.length === 0 || !parts.every((part) => part in WEEKDAYS)) {
-    return null;
-  }
+  if (parts.length === 0 || !parts.every((part) => part in WEEKDAYS)) return null;
 
   const numbers = parts.map((part) => WEEKDAYS[part]);
 
@@ -157,60 +122,36 @@ function parseNumberList(token: string | undefined, min: number, max: number, la
   const parts = (token ?? '').split(',').filter(Boolean);
   const numbers = parts.map(Number);
   const valid = numbers.length > 0 && numbers.every((n) => Number.isInteger(n) && n >= min && n <= max);
-
-  if (!valid) {
-    throw new ScheduleError(`Некоректний ${label}: «${token ?? ''}»`);
-  }
+  if (!valid) throw new ScheduleError(`Некоректний ${label}: «${token ?? ''}»`);
 
   return numbers.join(',');
 }
 
 function parseTimeOrDefault(text: string, ctx: ParseContext): { hour: number; minute: number } {
   const trimmed = text.trim();
-
-  if (!trimmed) {
-    return { hour: ctx.defaultHour ?? 10, minute: 0 };
-  }
+  if (!trimmed) return { hour: ctx.defaultHour ?? 10, minute: 0 };
 
   const time = parseTime(trimmed);
-
-  if (!time) {
-    throw new ScheduleError(`Некоректний час «${trimmed}», формат ГГ:ХХ`);
-  }
+  if (!time) throw new ScheduleError(`Некоректний час «${trimmed}», формат ГГ:ХХ`);
 
   return time;
 }
 
 function parseTime(text: string): { hour: number; minute: number } | null {
   const match = TIME_RE.exec(text.trim());
-
-  if (!match) {
-    return null;
-  }
+  if (!match) return null;
 
   const hour = Number(match[1]);
   const minute = Number(match[2]);
-
-  if (hour > 23 || minute > 59) {
-    return null;
-  }
+  if (hour > 23 || minute > 59) return null;
 
   return { hour, minute };
 }
 
 function unitOf(raw: string): 'm' | 'h' | 'd' | 'w' {
-  if (['m', 'min', 'хв'].includes(raw)) {
-    return 'm';
-  }
-
-  if (['h', 'год', 'г'].includes(raw)) {
-    return 'h';
-  }
-
-  if (['w', 'тиж'].includes(raw)) {
-    return 'w';
-  }
-
+  if (['m', 'min', 'хв'].includes(raw))  return 'm';
+  if (['h', 'год', 'г'].includes(raw))  return 'h';
+  if (['w', 'тиж'].includes(raw))  return 'w';
   return 'd';
 }
 
@@ -225,14 +166,12 @@ function parseOnce(text: string, ctx: ParseContext): Date | null {
     const amount = Number(duration[1]);
     const unitMap = { m: 'minutes', h: 'hours', d: 'days', w: 'weeks' } as const;
     const unit = unitMap[unitOf(duration[2])];
-
     return now.plus({ [unit]: amount }).toJSDate();
   }
 
   if (TODAY_WORDS.includes(head) || TOMORROW_WORDS.includes(head)) {
     const { hour, minute } = parseTimeOrDefault(tail, ctx);
     const dayOffset = TOMORROW_WORDS.includes(head) ? 1 : 0;
-
     return now.plus({ days: dayOffset }).set({ hour, minute, second: 0, millisecond: 0 }).toJSDate();
   }
 
@@ -240,11 +179,7 @@ function parseOnce(text: string, ctx: ParseContext): Date | null {
 
   if (onlyTime) {
     let target = now.set({ ...onlyTime, second: 0, millisecond: 0 });
-
-    if (target <= now) {
-      target = target.plus({ days: 1 });
-    }
-
+    if (target <= now) target = target.plus({ days: 1 });
     return target.toJSDate();
   }
 
@@ -253,10 +188,7 @@ function parseOnce(text: string, ctx: ParseContext): Date | null {
   if (date) {
     const { hour, minute } = parseTimeOrDefault(tail, ctx);
     const target = DateTime.fromObject({ ...date, hour, minute }, { zone: ctx.tz });
-
-    if (!target.isValid) {
-      throw new ScheduleError(`Некоректна дата «${head}»`);
-    }
+    if (!target.isValid) throw new ScheduleError(`Некоректна дата «${head}»`);
 
     return target.toJSDate();
   }
@@ -266,23 +198,14 @@ function parseOnce(text: string, ctx: ParseContext): Date | null {
 
 function parseDate(token: string, now: DateTime): { year: number; month: number; day: number } | null {
   const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(token);
-
-  if (iso) {
-    return { year: Number(iso[1]), month: Number(iso[2]), day: Number(iso[3]) };
-  }
+  if (iso) return { year: Number(iso[1]), month: Number(iso[2]), day: Number(iso[3]) };
 
   const dotted = /^(\d{1,2})\.(\d{1,2})(?:\.(\d{4}))?$/.exec(token);
-
-  if (!dotted) {
-    return null;
-  }
+  if (!dotted) return null;
 
   const day = Number(dotted[1]);
   const month = Number(dotted[2]);
-
-  if (dotted[3]) {
-    return { year: Number(dotted[3]), month, day };
-  }
+  if (dotted[3]) return { year: Number(dotted[3]), month, day };
 
   // No year: the nearest future date.
   const thisYear = DateTime.fromObject({ year: now.year, month, day }, { zone: now.zoneName ?? undefined });
@@ -325,13 +248,8 @@ export function cronRunsBetween(expression: string, tz: string, from: Date, to: 
 
 /** First run of a parsed schedule strictly after `after` (null for undated items). */
 export function firstRun(parsed: ParsedWhen, tz: string, after: Date): Date | null {
-  if (parsed.type === 'cron') {
-    return nextCronRun(parsed.cron, tz, after);
-  }
-
-  if (parsed.type === 'once') {
-    return parsed.runAt;
-  }
+  if (parsed.type === 'cron') return nextCronRun(parsed.cron, tz, after);
+  if (parsed.type === 'once') return parsed.runAt;
 
   return null;
 }

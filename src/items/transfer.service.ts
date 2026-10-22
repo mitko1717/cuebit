@@ -111,10 +111,7 @@ export class TransferService {
         active: entry.active ?? true,
       };
       const scheduleChanged = !existing || (existing.schedule ?? '') !== (entry.when ?? '');
-
-      if (scheduleChanged) {
-        Object.assign(fields, this.items.scheduleColumns(entry.when, user));
-      }
+      if (scheduleChanged) Object.assign(fields, this.items.scheduleColumns(entry.when, user));
 
       if (!existing) {
         await this.items.create(user, fields);
@@ -124,10 +121,7 @@ export class TransferService {
       }
 
       const wasDone = existing.doneAt !== null;
-
-      if (wasDone && !scheduleChanged) {
-        delete fields.active;
-      }
+      if (wasDone && !scheduleChanged) delete fields.active;
 
       await this.items.update(user, existing, fields);
       result.updated += 1;
@@ -151,10 +145,7 @@ export class TransferService {
 
       const slug = entry.project?.toLowerCase();
       const projectKnown = !slug || fileProjects.has(slug) || (await this.projects.find(user.id, slug)) !== null;
-
-      if (!projectKnown) {
-        throw new UserError(`«${entry.key}»: проєкту «${entry.project}» немає ні у файлі, ні в базі`);
-      }
+      if (!projectKnown) throw new UserError(`«${entry.key}»: проєкту «${entry.project}» немає ні у файлі, ні в базі`);
     }
   }
 
@@ -168,13 +159,9 @@ export class TransferService {
     const keys = new Set<string>();
 
     for (const entry of data.items ?? []) {
-      if (!entry.key || !entry.title || !entry.kind) {
-        throw new UserError(`Кожен item потребує key, kind, title. Проблема: ${JSON.stringify(entry).slice(0, 120)}`);
-      }
+      if (!entry.key || !entry.title || !entry.kind) throw new UserError(`Кожен item потребує key, kind, title. Проблема: ${JSON.stringify(entry).slice(0, 120)}`);
 
-      if (keys.has(entry.key)) {
-        throw new UserError(`Ключ «${entry.key}» повторюється`);
-      }
+      if (keys.has(entry.key)) throw new UserError(`Ключ «${entry.key}» повторюється`);
 
       keys.add(entry.key);
     }

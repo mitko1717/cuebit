@@ -43,15 +43,11 @@ export interface MessageParts {
 export function buildText(parts: MessageParts): string {
   const blocks: string[] = [];
 
-  if (parts.prefix) {
-    blocks.push(`<i>${escapeHtml(parts.prefix)}</i>`);
-  }
+  if (parts.prefix) blocks.push(`<i>${escapeHtml(parts.prefix)}</i>`);
 
   blocks.push(`<b>${escapeHtml(parts.header)}</b>`);
 
-  if (parts.body.trim()) {
-    blocks.push(escapeHtml(parts.body.trim()));
-  }
+  if (parts.body.trim()) blocks.push(escapeHtml(parts.body.trim()));
 
   return blocks.join('\n');
 }
@@ -66,10 +62,7 @@ export function isButtonUrl(url: string): boolean {
 
 export function bodyWithTextLinks(body: string, links: Link[]): string {
   const textLinks = links.filter((link) => !isButtonUrl(link.url));
-
-  if (textLinks.length === 0) {
-    return body;
-  }
+  if (textLinks.length === 0) return body;
 
   const lines = textLinks.map((link) => `• ${link.label}: ${link.url}`);
 
@@ -78,10 +71,7 @@ export function bodyWithTextLinks(body: string, links: Link[]): string {
 
 export function callbackData(action: string, occurrenceId: number, arg?: string | number): string {
   const parts = ['a', action, String(occurrenceId)];
-
-  if (arg !== undefined) {
-    parts.push(String(arg));
-  }
+  if (arg !== undefined) parts.push(String(arg));
 
   return parts.join(':');
 }
@@ -93,15 +83,10 @@ function addLinkRows(keyboard: InlineKeyboard, links: Link[]): void {
     keyboard.url(link.label, link.url);
 
     const isRowEnd = index % 2 === 1;
-
-    if (isRowEnd) {
-      keyboard.row();
-    }
+    if (isRowEnd) keyboard.row();
   });
 
-  if (buttonLinks.length % 2 === 1) {
-    keyboard.row();
-  }
+  if (buttonLinks.length % 2 === 1) keyboard.row();
 }
 
 function addActionRow(keyboard: InlineKeyboard, item: Item, occurrenceId: number): void {
@@ -143,17 +128,12 @@ function addActionRow(keyboard: InlineKeyboard, item: Item, occurrenceId: number
   keyboard.row();
 }
 
-export function buildKeyboard(
-  links: Link[],
-  action?: { item: Item; occurrenceId: number },
-): InlineKeyboard | undefined {
+export function buildKeyboard(links: Link[], action?: { item: Item; occurrenceId: number }): InlineKeyboard | undefined {
   const keyboard = new InlineKeyboard();
 
   addLinkRows(keyboard, links);
 
-  if (action) {
-    addActionRow(keyboard, action.item, action.occurrenceId);
-  }
+  if (action) addActionRow(keyboard, action.item, action.occurrenceId);
 
   const isEmpty = keyboard.inline_keyboard.every((row) => row.length === 0);
 
@@ -174,9 +154,7 @@ export function chunkText(text: string, size = 3800): string[] {
     current = current ? `${current}\n${line}` : line;
   }
 
-  if (current) {
-    result.push(current);
-  }
+  if (current) result.push(current);
 
   return result;
 }

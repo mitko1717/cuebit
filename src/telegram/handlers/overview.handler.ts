@@ -53,7 +53,6 @@ export class OverviewHandler implements BotHandler {
 
       if (items.length === 0) {
         await replyHtml(ctx, 'Записів немає. Почни з /prompt або /add — деталі в /guide');
-
         return;
       }
 
@@ -101,7 +100,6 @@ export class OverviewHandler implements BotHandler {
 
       if (withLinks.length === 0) {
         await replyHtml(ctx, 'Посилань немає. Додай: /plink slug Назва | https://...');
-
         return;
       }
 

@@ -34,9 +34,7 @@ export function dataSourceOptions(url: string): DataSourceOptions {
   };
 }
 
-if (existsSync('.env')) {
-  process.loadEnvFile('.env');
-}
+if (existsSync('.env')) process.loadEnvFile('.env');
 
 /** Used by the TypeORM CLI (migrations) and the seed script. */
 export default new DataSource(dataSourceOptions(process.env.DATABASE_URL ?? ''));

@@ -25,7 +25,6 @@ export class ActionsHandler implements BotHandler {
 
       if (!target) {
         await replyHtml(ctx, 'Не зрозумів. /help — команди, /guide — як усе працює');
-
         return;
       }
 
@@ -33,7 +32,6 @@ export class ActionsHandler implements BotHandler {
 
       if (!occurrence) {
         await replyHtml(ctx, 'Це не нагадування — нотатку нікуди записати');
-
         return;
       }
 

@@ -26,7 +26,6 @@ export class ProjectsHandler implements BotHandler {
 
       if (projects.length === 0) {
         await replyHtml(ctx, 'Проєктів немає. Створи: <code>/project myapp 🚀 Мій застосунок</code>, далі /prompt myapp');
-
         return;
       }
 
@@ -43,10 +42,7 @@ export class ProjectsHandler implements BotHandler {
 
     bot.command('project', async (ctx) => {
       const match = /^(\S+)\s+(\S+)\s+(.+)$/.exec(argsOf(ctx));
-
-      if (!match) {
-        throw new UserError('Формат: /project slug емодзі Назва. Напр.: /project quiz 🧠 Quiz Network');
-      }
+      if (!match) throw new UserError('Формат: /project slug емодзі Назва. Напр.: /project quiz 🧠 Quiz Network');
 
       const project = await this.projects.upsert(ctx.user.id, { slug: match[1], emoji: match[2], name: match[3].trim() });
       const next = project.context ? '' : `\nДалі — контекст: /prompt ${project.slug} (через AI-агента) або /context ${project.slug} текст`;
@@ -63,10 +59,7 @@ export class ProjectsHandler implements BotHandler {
 
     bot.command('plink', async (ctx) => {
       const match = /^(\S+)\s+([\s\S]+)$/.exec(argsOf(ctx));
-
-      if (!match) {
-        throw new UserError('Формат: /plink slug Назва | https://...');
-      }
+      if (!match) throw new UserError('Формат: /plink slug Назва | https://...');
 
       const project = await this.projects.get(ctx.user.id, match[1]);
 
@@ -76,10 +69,7 @@ export class ProjectsHandler implements BotHandler {
 
     bot.command('context', async (ctx) => {
       const match = /^(\S+)\s*([\s\S]*)$/.exec(argsOf(ctx));
-
-      if (!match) {
-        throw new UserError('Формат: /context slug — показати; /context slug текст — замінити; або .md-файл з підписом /context slug');
-      }
+      if (!match) throw new UserError('Формат: /context slug — показати; /context slug текст — замінити; або .md-файл з підписом /context slug');
 
       const project = await this.projects.get(ctx.user.id, match[1]);
       const newContext = match[2].trim();
@@ -87,19 +77,16 @@ export class ProjectsHandler implements BotHandler {
       if (newContext) {
         await this.projects.setContext(project, newContext);
         await replyHtml(ctx, `📚 Контекст ${escapeHtml(project.name)} оновлено (${newContext.length} симв.). Онови нагадування: /prompt ${project.slug}`);
-
         return;
       }
 
       if (!project.context) {
         await replyHtml(ctx, `Контексту ще немає. /prompt ${project.slug} — згенерувати через агента, або /context ${project.slug} текст`);
-
         return;
       }
 
       if (project.context.length > INLINE_CONTEXT_LIMIT) {
         await this.telegram.sendDocument(ctx.chat!.id, project.context, `context-${project.slug}.md`, `📚 ${project.name}`);
-
         return;
       }
 

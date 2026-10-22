@@ -42,17 +42,12 @@ const fakeTelegram: Transformer = async (_prev, method, payload) => {
     const buttons = (body.reply_markup?.inline_keyboard ?? []).flat().map((button) => button.text);
 
     sent.push({ chatId: body.chat_id!, messageId, text: body.text!, buttons });
-
     return { ok: true, result: { message_id: messageId, date: 0, chat: { id: body.chat_id, type: 'private' } } } as never;
   }
 
-  if (method === 'editMessageText') {
-    edits.push({ messageId: body.message_id!, text: body.text! });
-  }
+  if (method === 'editMessageText') edits.push({ messageId: body.message_id!, text: body.text! });
 
-  if (method === 'sendDocument') {
-    sent.push({ chatId: body.chat_id!, messageId: nextMessageId++, text: '[document]', buttons: [] });
-  }
+  if (method === 'sendDocument') sent.push({ chatId: body.chat_id!, messageId: nextMessageId++, text: '[document]', buttons: [] });
 
   return { ok: true, result: true } as never;
 };

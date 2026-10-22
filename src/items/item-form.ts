@@ -51,16 +51,10 @@ export function resolveField(raw: string): string | null {
 
 export function parseKind(raw: string): Kind {
   const value = raw.trim().toLowerCase();
-
-  if ((KINDS as readonly string[]).includes(value)) {
-    return value as Kind;
-  }
+  if ((KINDS as readonly string[]).includes(value)) return value as Kind;
 
   const alias = KIND_ALIASES[value];
-
-  if (!alias) {
-    throw new UserError(`Невідомий тип «${raw}». Є: ${KINDS.join(', ')}`);
-  }
+  if (!alias) throw new UserError(`Невідомий тип «${raw}». Є: ${KINDS.join(', ')}`);
 
   return alias;
 }
@@ -68,10 +62,7 @@ export function parseKind(raw: string): Kind {
 export function parseLink(raw: string): Link {
   const [first, second] = raw.split('|').map((part) => part.trim());
   const url = second ?? first;
-
-  if (!url) {
-    throw new UserError('Формат посилання: Назва | https://...');
-  }
+  if (!url) throw new UserError('Формат посилання: Назва | https://...');
 
   const label = second ? first : url.replace(/^https?:\/\//, '').split('/')[0];
 
@@ -86,10 +77,7 @@ export function parseJsonObject(value: string): Record<string, unknown> {
   try {
     const parsed = JSON.parse(value) as unknown;
     const isObject = typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed);
-
-    if (!isObject) {
-      throw new Error('not an object');
-    }
+    if (!isObject) throw new Error('not an object');
 
     return parsed as Record<string, unknown>;
   } catch {
@@ -113,9 +101,7 @@ const FIELD_SETTERS: Record<string, FieldSetter> = {
     form.title = value;
   },
   body: (_form, value, bodyLines) => {
-    if (value) {
-      bodyLines.push(value);
-    }
+    if (value) bodyLines.push(value);
   },
   link: (form, value) => {
     form.links.push(parseLink(value));
@@ -170,10 +156,7 @@ export function parseForm(text: string): ItemForm {
   }
 
   const body = bodyLines.join('\n').trim();
-
-  if (body) {
-    form.body = body;
-  }
+  if (body) form.body = body;
 
   return form;
 }

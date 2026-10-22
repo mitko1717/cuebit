@@ -46,10 +46,7 @@ export class ItemsService {
 
   async get(userId: number, id: number): Promise<Item> {
     const item = await this.items.findOne({ where: { id, userId }, relations: { project: true } });
-
-    if (!item) {
-      throw new UserError(`Запису #${id} немає`);
-    }
+    if (!item) throw new UserError(`Запису #${id} немає`);
 
     return item;
   }
@@ -71,17 +68,11 @@ export class ItemsService {
       .addOrderBy('item.kind')
       .addOrderBy('item.id');
 
-    if (filter.projectSlug) {
-      query.andWhere('project.slug = :slug', { slug: filter.projectSlug.toLowerCase() });
-    }
+    if (filter.projectSlug) query.andWhere('project.slug = :slug', { slug: filter.projectSlug.toLowerCase() });
 
-    if (filter.kind) {
-      query.andWhere('item.kind = :kind', { kind: filter.kind });
-    }
+    if (filter.kind) query.andWhere('item.kind = :kind', { kind: filter.kind });
 
-    if (filter.activeOnly) {
-      query.andWhere('item.active');
-    }
+    if (filter.activeOnly) query.andWhere('item.active');
 
     return query.getMany();
   }
@@ -119,17 +110,13 @@ export class ItemsService {
   }
 
   async createFromForm(user: User, form: ItemForm): Promise<Item> {
-    if (!form.title) {
-      throw new UserError('Потрібна назва: «назва: ...»');
-    }
+    if (!form.title) throw new UserError('Потрібна назва: «назва: ...»');
 
     const schedule = this.scheduleColumns(form.when, user);
     const kind: Kind = form.kind ?? (schedule.schedule ? 'task' : 'todo');
     const project = form.project ? await this.projects.get(user.id, form.project) : null;
 
-    if (kind === 'check' && !form.checkType) {
-      throw new UserError('Для автоперевірки потрібні «перевірка: http» і «конфіг: {...}»');
-    }
+    if (kind === 'check' && !form.checkType) throw new UserError('Для автоперевірки потрібні «перевірка: http» і «конфіг: {...}»');
 
     return this.create(user, {
       key: form.key ?? null,
@@ -183,9 +170,7 @@ export class ItemsService {
       return due.map((item) => item.id);
     });
 
-    if (claimedIds.length === 0) {
-      return [];
-    }
+    if (claimedIds.length === 0) return [];
 
     return this.items
       .createQueryBuilder('item')
@@ -198,9 +183,7 @@ export class ItemsService {
   }
 
   async markOneOffDone(item: Item, now: Date): Promise<void> {
-    if (item.cron) {
-      return;
-    }
+    if (item.cron) return;
 
     await this.items.update({ id: item.id }, { doneAt: now, active: false, nextRunAt: null });
   }
@@ -215,23 +198,14 @@ export class ItemsService {
 
   private async assertWithinLimit(user: User): Promise<void> {
     const count = await this.items.countBy({ userId: user.id });
-
-    if (count >= this.config.maxItemsPerUser) {
-      throw new UserError(`Ліміт записів: ${this.config.maxItemsPerUser}. Видали зайві: /list, /del id`);
-    }
+    if (count >= this.config.maxItemsPerUser) throw new UserError(`Ліміт записів: ${this.config.maxItemsPerUser}. Видали зайві: /list, /del id`);
   }
 
   private assertCheckAllowed(user: User, fields: Partial<Item>): void {
-    if (fields.kind !== 'check' || !fields.checkType) {
-      return;
-    }
+    if (fields.kind !== 'check' || !fields.checkType) return;
 
-    if (!CHECK_TYPES.includes(fields.checkType)) {
-      throw new UserError(`Невідомий тип перевірки «${fields.checkType}». Є: ${CHECK_TYPES.join(', ')}`);
-    }
+    if (!CHECK_TYPES.includes(fields.checkType)) throw new UserError(`Невідомий тип перевірки «${fields.checkType}». Є: ${CHECK_TYPES.join(', ')}`);
 
-    if (isAdminOnlyCheck(fields.checkType) && user.role !== 'admin') {
-      throw new UserError(`Перевірка «${fields.checkType}» використовує секрети сервера — доступна лише адміну`);
-    }
+    if (isAdminOnlyCheck(fields.checkType) && user.role !== 'admin') throw new UserError(`Перевірка «${fields.checkType}» використовує секрети сервера — доступна лише адміну`);
   }
 }

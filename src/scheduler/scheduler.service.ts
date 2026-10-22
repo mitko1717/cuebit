@@ -38,9 +38,7 @@ export class SchedulerService implements OnApplicationBootstrap {
   }
 
   async tick(now = new Date()): Promise<void> {
-    if (this.running) {
-      return;
-    }
+    if (this.running) return;
 
     this.running = true;
 
@@ -51,9 +49,7 @@ export class SchedulerService implements OnApplicationBootstrap {
       await this.notifications.processEscalations(now);
       await this.notifications.retryFailedSends();
 
-      if (processed > 0) {
-        this.logger.log(`tick: ${processed} item(s)`);
-      }
+      if (processed > 0) this.logger.log(`tick: ${processed} item(s)`);
     } catch (error) {
       this.logger.error(`tick failed: ${(error as Error).message}`, (error as Error).stack);
     } finally {

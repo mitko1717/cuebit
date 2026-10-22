@@ -41,7 +41,6 @@ export class TransferHandler implements BotHandler {
         const result = await this.transfer.import(ctx.user, data);
 
         await replyHtml(ctx, `📥 Імпорт: проєктів ${result.projects}, нових записів ${result.created}, оновлено ${result.updated}.\nПеревір: /list · /plan`);
-
         return;
       }
 
@@ -52,7 +51,6 @@ export class TransferHandler implements BotHandler {
 
         await this.projects.setContext(project, content);
         await replyHtml(ctx, `📚 Контекст ${escapeHtml(project.name)} оновлено (${content.length} симв.)`);
-
         return;
       }
 
@@ -62,18 +60,12 @@ export class TransferHandler implements BotHandler {
 
   private async download(ctx: BotContext): Promise<string> {
     const document = ctx.message?.document;
-
-    if (!document || (document.file_size ?? 0) > MAX_FILE_BYTES) {
-      throw new UserError('Файл завеликий (максимум 1 МБ)');
-    }
+    if (!document || (document.file_size ?? 0) > MAX_FILE_BYTES) throw new UserError('Файл завеликий (максимум 1 МБ)');
 
     const file = await ctx.getFile();
     const url = `https://api.telegram.org/file/bot${this.config.botToken}/${file.file_path}`;
     const response = await fetch(url);
-
-    if (!response.ok) {
-      throw new Error(`download failed: ${response.status}`);
-    }
+    if (!response.ok) throw new Error(`download failed: ${response.status}`);
 
     return response.text();
   }

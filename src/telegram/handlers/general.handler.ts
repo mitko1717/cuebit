@@ -31,10 +31,7 @@ export class GeneralHandler implements BotHandler {
 
     bot.command('tz', async (ctx) => {
       const timezone = argsOf(ctx);
-
-      if (!timezone) {
-        throw new UserError('Формат: /tz Europe/Kyiv');
-      }
+      if (!timezone) throw new UserError('Формат: /tz Europe/Kyiv');
 
       await this.users.setTimezone(ctx.user, timezone);
       await replyHtml(ctx, `Часова зона: <code>${timezone}</code>. Нові й відредаговані записи рахуються в ній.`);
@@ -44,10 +41,7 @@ export class GeneralHandler implements BotHandler {
       const [name, rawHour] = argsOf(ctx).split(/\s+/);
       const hour = Number(rawHour);
       const field = { ескалація: 'escalateHour', типова: 'defaultHour' }[name ?? ''] as 'escalateHour' | 'defaultHour' | undefined;
-
-      if (!field) {
-        throw new UserError('Формат: /hours ескалація 9 або /hours типова 10');
-      }
+      if (!field) throw new UserError('Формат: /hours ескалація 9 або /hours типова 10');
 
       await this.users.setHours(ctx.user, { [field]: hour });
       await replyHtml(ctx, `Збережено: ${name} — ${hour}:00`);
@@ -56,10 +50,7 @@ export class GeneralHandler implements BotHandler {
     bot.command('chat', async (ctx) => {
       const arg = argsOf(ctx);
       const chatId = arg === 'me' || !arg ? ctx.user.telegramId : Number(arg);
-
-      if (!Number.isFinite(chatId)) {
-        throw new UserError('Формат: /chat -100… (id каналу, де бот — адмін) або /chat me');
-      }
+      if (!Number.isFinite(chatId)) throw new UserError('Формат: /chat -100… (id каналу, де бот — адмін) або /chat me');
 
       // Probe first so a typo doesn't silently swallow every notification.
       await ctx.api.sendMessage(chatId, '✅ Нагадування надходитимуть сюди');
