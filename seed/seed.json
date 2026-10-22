@@ -1,0 +1,411 @@
+{
+  "version": 1,
+  "projects": [
+    {
+      "slug": "all",
+      "name": "Усі проєкти",
+      "emoji": "🗂",
+      "links": [
+        {
+          "label": "Railway",
+          "url": "https://railway.com/dashboard"
+        },
+        {
+          "label": "Cloudflare",
+          "url": "https://dash.cloudflare.com"
+        }
+      ],
+      "context": "Оновлено: 2026-10-22\n\nСпільні рутини для всіх проєктів (ПДР Тести, Quiz Network, відео pdr_30sec):\n- Пост тижня в спільнотах: підготувати в п'ятницю, опублікувати в неділю\n- Витрати: Railway Hobby $5 кредиту ділять усі проєкти — перевіряти 1-го числа\n- Безпека: щомісяця skill security-hygiene (LaunchAgents, MCP, плагіни, сесії)"
+    },
+    {
+      "slug": "pdr",
+      "name": "ПДР Тести",
+      "emoji": "🚗",
+      "links": [
+        {
+          "label": "Бот",
+          "url": "https://t.me/pdr_exam_ua_bot"
+        },
+        {
+          "label": "Канал",
+          "url": "https://t.me/ukraine_pdr_online"
+        },
+        {
+          "label": "Сайт",
+          "url": "https://pdr-testy.com.ua"
+        },
+        {
+          "label": "Search Console",
+          "url": "https://search.google.com/search-console/performance/search-analytics?resource_id=sc-domain%3Apdr-testy.com.ua"
+        },
+        {
+          "label": "SC · індексація",
+          "url": "https://search.google.com/search-console/index?resource_id=sc-domain%3Apdr-testy.com.ua"
+        },
+        {
+          "label": "Bing Webmaster",
+          "url": "https://www.bing.com/webmasters"
+        },
+        {
+          "label": "AdSense",
+          "url": "https://adsense.google.com"
+        },
+        {
+          "label": "PageSpeed /temy",
+          "url": "https://pagespeed.web.dev/?url=https://pdr-testy.com.ua/temy"
+        },
+        {
+          "label": "Railway",
+          "url": "https://railway.com/dashboard"
+        },
+        {
+          "label": "Railway status",
+          "url": "https://status.railway.com"
+        },
+        {
+          "label": "Cloudflare",
+          "url": "https://dash.cloudflare.com"
+        },
+        {
+          "label": "GitHub Actions",
+          "url": "https://github.com/mitko1717/pdr-app/actions"
+        },
+        {
+          "label": "YouTube Studio",
+          "url": "https://studio.youtube.com"
+        },
+        {
+          "label": "TikTok Studio",
+          "url": "https://www.tiktok.com/tiktokstudio"
+        },
+        {
+          "label": "Instagram",
+          "url": "https://www.instagram.com/pdr_30sec"
+        }
+      ],
+      "context": "Оновлено: 2026-10-21\n\n## Що це\n«ПДР Тести» — безкоштовний тренажер теорії іспиту з ПДР (Україна).\n- Бот: @pdr_exam_ua_bot (https://t.me/pdr_exam_ua_bot) + Mini App\n- Сайт: https://pdr-testy.com.ua — SEO-сторінки, у планах AdSense\n- Канал: @ukraine_pdr_online — щоденний квіз о 10:17 (Київ)\n- Репозиторій: github.com/mitko1717/pdr-app (private)\n\n## Стек та інфраструктура\n- NestJS + Next.js монорепо (pnpm + Turborepo) на Railway: сервіси api, web, Postgres, Redis\n- Cloudflare: DNS, R2 для зображень (img.pdr-testy.com.ua), Email Routing (info@)\n- Домен у X-host\n- Health: GET https://api.pdr-testy.com.ua/health, сайт https://pdr-testy.com.ua/app\n\n## Метрики\n- Ключова: активовані користувачі по джерелах (пройшли ≥ 1 тест) — адмінка /sources у боті\n- База 2026-10-21: 85 користувачів, 34 активовані (40%)\n- 2026-10-21 запущено нагадування «Пройти перший тест» — ефект видно приблизно через тиждень (порівняти 2026-10-28)\n\n## Канали росту (нульовий бюджет)\n- Короткі відео «ПДР за 30 секунд» (pdr_30sec) у TikTok / Instagram Reels / YouTube Shorts, генеруються проєктом pdr-videos.\n  Публікація щодня зранку: у будні опублікувати готові і згенерувати 2–3 нові, на вихідних — 1–2.\n  Локальна сторінка відео: cd ~/Documents/pdr-videos && source .venv/bin/activate && python3 render.py serve → http://localhost:8000\n- Спільноти: пост «що зроблено за тиждень» (готую в пт, публікую в нд), теги src_chat_<назва>, 2–3 чати на день, спершу питати адмінів\n- Автошколи та інструктори (OLX, Google Maps): 5 нових контактів у вт і чт, теги src_school_<назва>\n- SEO (Search Console, Bing), реферали\n\n## Витрати й ліміти\n- Railway Hobby: $5 кредиту на всі проєкти разом (оцінка ~$4.70/міс) — Account → Usage\n- Cloudflare R2: free tier, бюджетний алерт $1\n- Домен pdr-testy.com.ua: 560 ₴/рік, продовження 2027-10-19\n\n## Чекпоінти\n- 2026-10-24 — Search Console: покриття індексації, запросити індексацію /, /temy, /ispyt, /znaky\n- 2026-10-28 — активація проти бази 40%\n- Коли Railway відновить білди — пуш відкладених комітів, ротація всіх секретів, редеплой, логи на 409 Conflict\n- Після схвалення AdSense — 2 рекламні блоки (NEXT_PUBLIC_ADSENSE_SLOT, NEXT_PUBLIC_ADSENSE_SIDE_SLOT), редеплой web\n\n## Відкриті питання\n- Шаблон тижневого поста і список чатів для публікації — ще не оформлені посиланнями"
+    }
+  ],
+  "items": [
+    {
+      "key": "digest-daily",
+      "kind": "digest",
+      "emoji": "☀️",
+      "title": "План на день",
+      "when": "щодня 08:00"
+    },
+    {
+      "key": "pdr-video-weekdays",
+      "project": "pdr",
+      "kind": "reminder",
+      "emoji": "🎬",
+      "title": "відео дня",
+      "when": "будні 09:00",
+      "escalate": false,
+      "options": {
+        "doneLabel": "✅ Опубліковано",
+        "snoozeHours": 3
+      },
+      "body": "1. Опублікуй готові відео на сьогодні: TikTok, Reels, Shorts.\n2. Згенеруй 2–3 нові відео в запас.\n3. Познач опубліковані на сторінці відео:\ncd ~/Documents/pdr-videos && source .venv/bin/activate && python3 render.py serve\n→ http://localhost:8000",
+      "links": [
+        {
+          "label": "TikTok Studio",
+          "url": "https://www.tiktok.com/tiktokstudio"
+        },
+        {
+          "label": "YouTube Studio",
+          "url": "https://studio.youtube.com"
+        },
+        {
+          "label": "Instagram",
+          "url": "https://www.instagram.com/pdr_30sec"
+        }
+      ]
+    },
+    {
+      "key": "pdr-video-weekend",
+      "project": "pdr",
+      "kind": "reminder",
+      "emoji": "🎬",
+      "title": "відео дня (вихідні)",
+      "when": "сб,нд 09:00",
+      "escalate": false,
+      "options": {
+        "doneLabel": "✅ Опубліковано",
+        "snoozeHours": 3
+      },
+      "body": "1. Опублікуй готові відео на сьогодні: TikTok, Reels, Shorts.\n2. Згенеруй 1–2 нові відео.\n3. Познач опубліковані на сторінці відео:\ncd ~/Documents/pdr-videos && source .venv/bin/activate && python3 render.py serve\n→ http://localhost:8000",
+      "links": [
+        {
+          "label": "TikTok Studio",
+          "url": "https://www.tiktok.com/tiktokstudio"
+        },
+        {
+          "label": "YouTube Studio",
+          "url": "https://studio.youtube.com"
+        },
+        {
+          "label": "Instagram",
+          "url": "https://www.instagram.com/pdr_30sec"
+        }
+      ]
+    },
+    {
+      "key": "pdr-growth-weekly",
+      "project": "pdr",
+      "kind": "review",
+      "emoji": "📈",
+      "title": "огляд тижня",
+      "when": "пн 10:00",
+      "body": "1. /sources у боті: нові vs активовані по джерелах (база: 40%)\n2. Search Console: кліки й покази за 7 днів\n3. Bing Webmaster: індексація\n4. Канал: приріст підписників\nЗапиши висновок відповіддю на це повідомлення: що масштабувати, що кинути.",
+      "links": [
+        {
+          "label": "Search Console",
+          "url": "https://search.google.com/search-console/performance/search-analytics?resource_id=sc-domain%3Apdr-testy.com.ua"
+        },
+        {
+          "label": "Bing",
+          "url": "https://www.bing.com/webmasters"
+        },
+        {
+          "label": "Бот",
+          "url": "https://t.me/pdr_exam_ua_bot"
+        },
+        {
+          "label": "Канал",
+          "url": "https://t.me/ukraine_pdr_online"
+        }
+      ]
+    },
+    {
+      "key": "all-post-prepare",
+      "project": "all",
+      "kind": "task",
+      "emoji": "✍️",
+      "title": "підготувати пост тижня",
+      "when": "пт 17:00",
+      "options": {
+        "doneLabel": "✅ Готово"
+      },
+      "body": "Підготуй блог-текст «що зроблено за тиждень» для спільнот: ПДР Тести, Quiz Network, відео.\nСклади список чатів. Для кожного чату — свій src_chat_<назва>."
+    },
+    {
+      "key": "all-post-publish",
+      "project": "all",
+      "kind": "reminder",
+      "emoji": "📣",
+      "title": "опублікувати пост тижня",
+      "when": "нд 12:00",
+      "options": {
+        "doneLabel": "✅ Опубліковано",
+        "snoozeHours": 3
+      },
+      "body": "Опублікуй підготовлений пост. Максимум 2–3 чати на день, спершу спитай адмінів.\nУнікальний src_chat_<назва> для кожного чату."
+    },
+    {
+      "key": "all-costs-monthly",
+      "project": "all",
+      "kind": "checklist",
+      "emoji": "💰",
+      "title": "витрати за місяць",
+      "when": "щомісяця 1 10:00",
+      "body": "Railway: прогноз проти $5 (усі проєкти разом) — Account → Usage.\nR2 і Cloudflare — у межах free tier?",
+      "links": [
+        {
+          "label": "Railway",
+          "url": "https://railway.com/dashboard"
+        },
+        {
+          "label": "Cloudflare",
+          "url": "https://dash.cloudflare.com"
+        }
+      ]
+    },
+    {
+      "key": "all-security-monthly",
+      "project": "all",
+      "kind": "checklist",
+      "emoji": "🔐",
+      "title": "перевірка безпеки",
+      "when": "щомісяця 1 11:00",
+      "body": "Запусти skill security-hygiene:\n• LaunchAgents\n• MCP-сервери\n• плагіни\n• активні сесії"
+    },
+    {
+      "key": "pdr-pagespeed-monthly",
+      "project": "pdr",
+      "kind": "review",
+      "emoji": "⚡",
+      "title": "PageSpeed",
+      "when": "щомісяця 15 10:00",
+      "body": "Перевір /temy і одну сторінку питання. Performance і Accessibility мають бути ~100.",
+      "links": [
+        {
+          "label": "PageSpeed /temy",
+          "url": "https://pagespeed.web.dev/?url=https://pdr-testy.com.ua/temy"
+        }
+      ]
+    },
+    {
+      "key": "pdr-schools-outreach",
+      "project": "pdr",
+      "kind": "task",
+      "emoji": "🏫",
+      "title": "автошколи: 5 нових контактів",
+      "when": "вт,чт 11:00",
+      "body": "Знайди 5 інструкторів / автошкіл (OLX, Google Maps) і напиши їм. Кожній школі — свій src_school_<назва>."
+    },
+    {
+      "key": "pdr-gsc-indexing-2026-10-24",
+      "project": "pdr",
+      "kind": "task",
+      "emoji": "🔎",
+      "title": "Search Console: індексація",
+      "when": "2026-10-24 10:00",
+      "body": "Покриття індексації вже оброблене? Запроси індексацію для /, /temy, /ispyt, /znaky.",
+      "links": [
+        {
+          "label": "SC · індексація",
+          "url": "https://search.google.com/search-console/index?resource_id=sc-domain%3Apdr-testy.com.ua"
+        }
+      ]
+    },
+    {
+      "key": "pdr-activation-2026-10-28",
+      "project": "pdr",
+      "kind": "task",
+      "emoji": "📌",
+      "title": "ефект нагадування про активацію",
+      "when": "2026-10-28 10:00",
+      "body": "Порівняй активацію в /sources з базою 40% — минув тиждень після нагадування «Пройти перший тест».",
+      "links": [
+        {
+          "label": "Бот",
+          "url": "https://t.me/pdr_exam_ua_bot"
+        }
+      ]
+    },
+    {
+      "key": "pdr-railway-resume",
+      "project": "pdr",
+      "kind": "todo",
+      "title": "Railway відновив білди → пуш і ротація секретів",
+      "body": "1. Запуш відкладені коміти\n2. Ротуй усі секрети Railway: 6 токенів ботів, JWT/auth, webhook secret, паролі DB/Redis, Google secret\n3. Передеплой\n4. Перевір логи на 409 Conflict",
+      "links": [
+        {
+          "label": "Railway",
+          "url": "https://railway.com/dashboard"
+        },
+        {
+          "label": "Railway status",
+          "url": "https://status.railway.com"
+        }
+      ]
+    },
+    {
+      "key": "pdr-adsense-units",
+      "project": "pdr",
+      "kind": "todo",
+      "title": "AdSense схвалено → рекламні блоки",
+      "body": "Створи 2 рекламні блоки, задай NEXT_PUBLIC_ADSENSE_SLOT і NEXT_PUBLIC_ADSENSE_SIDE_SLOT, передеплой web.",
+      "links": [
+        {
+          "label": "AdSense",
+          "url": "https://adsense.google.com"
+        }
+      ]
+    },
+    {
+      "key": "pdr-domain-renewal-2027",
+      "project": "pdr",
+      "kind": "task",
+      "emoji": "💳",
+      "title": "продовжити домен pdr-testy.com.ua",
+      "when": "2027-09-19 10:00",
+      "body": "Домен продовжується 2027-10-19 у X-host (560 ₴). Оплати вчасно."
+    },
+    {
+      "key": "pdr-check-api-health",
+      "project": "pdr",
+      "kind": "check",
+      "title": "API /health",
+      "when": "щогодини",
+      "check_type": "http",
+      "check_config": {
+        "url": "https://api.pdr-testy.com.ua/health",
+        "maxMs": 3000,
+        "failuresBeforeAlert": 2
+      },
+      "links": [
+        {
+          "label": "Railway status",
+          "url": "https://status.railway.com"
+        },
+        {
+          "label": "Railway",
+          "url": "https://railway.com/dashboard"
+        }
+      ]
+    },
+    {
+      "key": "pdr-check-web-app",
+      "project": "pdr",
+      "kind": "check",
+      "title": "сайт /app",
+      "when": "щогодини",
+      "check_type": "http",
+      "check_config": {
+        "url": "https://pdr-testy.com.ua/app",
+        "maxMs": 3000,
+        "failuresBeforeAlert": 2
+      },
+      "links": [
+        {
+          "label": "Railway status",
+          "url": "https://status.railway.com"
+        },
+        {
+          "label": "Railway",
+          "url": "https://railway.com/dashboard"
+        }
+      ]
+    },
+    {
+      "key": "pdr-check-webhook",
+      "project": "pdr",
+      "kind": "check",
+      "title": "вебхук бота",
+      "when": "щогодини",
+      "active": false,
+      "check_type": "telegram_webhook",
+      "check_config": {
+        "tokenEnv": "PDR_BOT_TOKEN",
+        "maxErrorAgeMinutes": 60
+      },
+      "links": [
+        {
+          "label": "Railway",
+          "url": "https://railway.com/dashboard"
+        }
+      ]
+    },
+    {
+      "key": "railway-status-feed",
+      "project": "all",
+      "kind": "check",
+      "emoji": "🚦",
+      "title": "інциденти Railway",
+      "when": "щогодини",
+      "active": false,
+      "check_type": "rss",
+      "check_config": {
+        "url": "https://status.railway.com/feed.rss"
+      },
+      "links": [
+        {
+          "label": "Railway status",
+          "url": "https://status.railway.com"
+        }
+      ]
+    }
+  ]
+}
