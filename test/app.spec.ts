@@ -318,6 +318,14 @@ describeDb('cuebit (Postgres + fake Telegram)', () => {
     assert.match(await say('/guide'), /Звідки брати контекст/);
   });
 
+  test('commands pasted as a code block still work', async () => {
+    const codeBlock = (text: string) => ({ entities: [{ type: 'pre', offset: 0, length: text.length }] });
+
+    assert.match(await say('/today', ADMIN, codeBlock('/today')), /Сьогодні/);
+    assert.match(await say('/plan 7', ADMIN, codeBlock('/plan 7')), /План на 7/);
+    assert.match(await say('/settings@n_bot', ADMIN, { entities: [] }), /Europe\/Kyiv/);
+  });
+
   test('edit / link / on-off / del', async () => {
     await say('/add\nтип: огляд\nколи: пн 10:00\nназва: тест-огляд');
 
