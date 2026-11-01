@@ -34,14 +34,19 @@ const DURATION_RE = /^\+?(\d+)\s*(m|min|хв|h|год|г|d|д|дн|днів|w|т
 
 export class ScheduleError extends UserError {}
 
+// cron-parser accepts only uppercase special chars (e.g. "5L" = last Friday).
+function toCronCase(cron: string): string {
+  return cron.toUpperCase();
+}
+
 export function parseWhen(input: string, ctx: ParseContext): ParsedWhen {
   const text = input.trim().toLowerCase().replace(/\s+/g, ' ');
 
   if (NONE_WORDS.includes(text)) return { type: 'none' };
 
-  if (text.startsWith('cron ')) return { type: 'cron', cron: validateCron(text.slice(5).trim(), ctx.tz) };
+  if (text.startsWith('cron ')) return { type: 'cron', cron: validateCron(toCronCase(text.slice(5).trim()), ctx.tz) };
 
-  if (CRON_RE.test(text) && /^[\d*/,\-\sa-z]+$/.test(text) && !text.includes(':')) return { type: 'cron', cron: validateCron(text, ctx.tz) };
+  if (CRON_RE.test(text) && /^[\d*/,\-\sa-z]+$/.test(text) && !text.includes(':')) return { type: 'cron', cron: validateCron(toCronCase(text), ctx.tz) };
 
   const recurring = parseRecurring(text, ctx);
   if (recurring) return { type: 'cron', cron: validateCron(recurring, ctx.tz) };
