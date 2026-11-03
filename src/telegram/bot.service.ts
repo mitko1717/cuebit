@@ -13,6 +13,7 @@ import { ProjectsHandler } from './handlers/projects.handler';
 import { TransferHandler } from './handlers/transfer.handler';
 import { AuthMiddleware } from './middleware/auth.middleware';
 import { commandFallback } from './middleware/command-fallback.middleware';
+import { mainKeyboardButtons } from './main-keyboard';
 import { ErrorBoundaryMiddleware } from './middleware/error-boundary.middleware';
 import { BOT } from './telegram.constants';
 
@@ -70,6 +71,7 @@ export class BotService implements OnApplicationBootstrap, OnApplicationShutdown
     this.isSetUp = true;
     this.bot.use((ctx, next) => this.auth.handle(ctx, next));
     this.bot.use((ctx, next) => this.errorBoundary.handle(ctx, next));
+    this.bot.use(mainKeyboardButtons);
     this.bot.use(commandFallback);
 
     for (const handler of this.handlers) {

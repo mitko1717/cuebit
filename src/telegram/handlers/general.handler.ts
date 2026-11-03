@@ -4,6 +4,7 @@ import { UserError } from '../../common/user-error';
 import { isLang, LANGS, messages, type Lang } from '../../i18n/i18n';
 import { UsersService } from '../../users/users.service';
 import { BotProfileService } from '../bot-profile.service';
+import { buildMainKeyboard } from '../main-keyboard';
 import { argsOf, replyHtml, type BotContext, type BotHandler } from '../bot-context';
 
 /** /start, /help, /guide, settings, language and account removal. */
@@ -15,7 +16,11 @@ export class GeneralHandler implements BotHandler {
   ) {}
 
   register(bot: Bot<BotContext>): void {
-    bot.command('start', (ctx) => replyHtml(ctx, ctx.m.bot.welcome));
+    bot.command('start', async (ctx) => {
+      const keyboard = buildMainKeyboard(ctx.user.language);
+
+      await ctx.reply(ctx.m.bot.welcome, { parse_mode: 'HTML', reply_markup: keyboard });
+    });
     bot.command('help', (ctx) => replyHtml(ctx, ctx.m.bot.help));
     bot.command('guide', (ctx) => replyHtml(ctx, ctx.m.bot.guide));
 
