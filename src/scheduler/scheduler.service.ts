@@ -23,6 +23,8 @@ export class SchedulerService implements OnApplicationBootstrap {
   ) {}
 
   onApplicationBootstrap(): void {
+    if (this.config.runOnce) return;
+
     const job = CronJob.from({
       cronTime: this.config.tickCron,
       onTick: () => this.tick(),

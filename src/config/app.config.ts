@@ -25,8 +25,10 @@ export const appConfig = registerAs('app', () => ({
   defaultTimezone: process.env.DEFAULT_TIMEZONE || 'Europe/Kyiv',
   maxItemsPerUser: Number(process.env.MAX_ITEMS_PER_USER || 300),
   maxContextChars: Number(process.env.MAX_CONTEXT_CHARS || 50_000),
+  /** Run-once mode (Railway cron): handle queued updates, run one tick, exit. No polling, no in-process cron. */
+  runOnce: process.env.RUN_ONCE === 'true',
   /** Long polling by default; set to run several web instances behind a webhook later. */
-  pollingEnabled: (process.env.BOT_POLLING ?? 'true') !== 'false',
+  pollingEnabled: process.env.RUN_ONCE !== 'true' && (process.env.BOT_POLLING ?? 'true') !== 'false',
   port: Number(process.env.PORT || 3000),
 }));
 

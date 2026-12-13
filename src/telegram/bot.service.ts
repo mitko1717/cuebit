@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common';
 import type { ConfigType } from '@nestjs/config';
 import type { Bot } from 'grammy';
+import type { Update } from 'grammy/types';
 import { appConfig } from '../config/app.config';
 import type { BotContext, BotHandler } from './bot-context';
 import { BotProfileService } from './bot-profile.service';
@@ -58,6 +59,36 @@ export class BotService implements OnApplicationBootstrap, OnApplicationShutdown
         onStart: (info) => this.logger.log(`polling as @${info.username}`),
       })
       .catch((error: Error) => this.logger.error(`polling stopped: ${error.message}`));
+  }
+
+  /** Run-once mode: handles every update queued since the last run; the final empty call confirms them. */
+  async drainUpdates(): Promise<number> {
+    this.setup();
+    await this.bot.init();
+
+    let offset = 0;
+    let handled = 0;
+
+    for (;;) {
+      const updates = await this.bot.api.getUpdates({ offset, timeout: 0, allowed_updates: ['message', 'callback_query'] });
+      if (updates.length === 0) break;
+
+      for (const update of updates) {
+        await this.handleSafely(update);
+        offset = update.update_id + 1;
+        handled += 1;
+      }
+    }
+
+    return handled;
+  }
+
+  private async handleSafely(update: Update): Promise<void> {
+    try {
+      await this.bot.handleUpdate(update);
+    } catch (error) {
+      this.logger.error(`[bot] update ${update.update_id}: ${(error as Error).message}`);
+    }
   }
 
   async onApplicationShutdown(): Promise<void> {
